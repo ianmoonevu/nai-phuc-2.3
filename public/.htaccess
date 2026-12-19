@@ -7,6 +7,12 @@ Options -Indexes
   # Block hidden dotfiles except .well-known
   RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
 
+  # Do NOT rewrite backend API or uploaded media routes to index.html (let Phusion Passenger handle them)
+  RewriteCond %{REQUEST_URI} !^/api(/|$)
+  RewriteCond %{REQUEST_URI} !^/uploads(/|$)
+  RewriteCond %{REQUEST_URI} !^/sitemap\.xml$
+  RewriteCond %{REQUEST_URI} !^/robots\.txt$
+
   # SPA fallback routing
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
