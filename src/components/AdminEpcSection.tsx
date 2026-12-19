@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useData } from '../context/DataContext';
+import { sanitizeHref } from '../lib/urlSafety';
 import { StrategicPartner } from '../types';
 import {
   Building2,
@@ -58,34 +59,50 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
   const [pickerTargetPartnerId, setPickerTargetPartnerId] = useState<string | null>(null);
 
   // Save section Title and Subtitle
-  const handleSaveSectionConfig = (e: React.FormEvent) => {
+  const handleSaveSectionConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingConfig(true);
-    updateEpcSectionConfig({
-      title: sectionTitle.trim() || 'Trusted by Leading EPC Contractors & Tier-1 Developers',
-      subtitle: sectionSubtitle.trim()
-    });
-    setTimeout(() => {
-      setIsSavingConfig(false);
+    try {
+      const ok = await updateEpcSectionConfig({
+        title: sectionTitle.trim() || 'Trusted by Leading EPC Contractors & Tier-1 Developers',
+        subtitle: sectionSubtitle.trim()
+      });
+      if (!ok) {
+        onShowToast('Failed to save EPC header to Supabase. Check your admin login.');
+        return;
+      }
       onShowToast('Main page EPC header & subtitle saved successfully');
-    }, 300);
+    } finally {
+      setIsSavingConfig(false);
+    }
   };
 
   // Add Partner
-  const handleCreatePartner = (e: React.FormEvent) => {
+  const handleCreatePartner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPartnerName.trim()) {
       alert('Please enter partner name');
       return;
     }
 
-    addEpcPartner({
+    const safeWebsite = newPartnerWebsite.trim() ? sanitizeHref(newPartnerWebsite.trim()) : undefined;
+    if (newPartnerWebsite.trim() && !safeWebsite) {
+      alert('Please enter a valid https:// or http:// website URL');
+      return;
+    }
+
+    const created = await addEpcPartner({
       name: newPartnerName.trim(),
       subtitle: newPartnerSubtitle.trim() || 'General Contractor',
       role: newPartnerSubtitle.trim() || 'General Contractor',
       logoUrl: newPartnerLogoUrl.trim() || undefined,
-      websiteUrl: newPartnerWebsite.trim() || undefined
+      websiteUrl: safeWebsite
     });
+
+    if (!created) {
+      onShowToast('Failed to add EPC partner to Supabase. Check your admin login.');
+      return;
+    }
 
     onShowToast(`EPC Partner "${newPartnerName}" added`);
     setNewPartnerName('');
@@ -96,33 +113,33 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
   };
 
   // Delete Partner with confirmation
-  const handleDeletePartner = (id: string, name: string) => {
+  const handleDeletePartner = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to remove "${name}" from the EPC partners section?`)) {
-      deleteEpcPartner(id);
-      onShowToast(`Partner "${name}" removed`);
+      const ok = await deleteEpcPartner(id);
+      onShowToast(ok ? `Partner "${name}" removed` : 'Failed to remove partner on Supabase.');
     }
   };
 
   // Move partner up
-  const handleMoveUp = (index: number) => {
+  const handleMoveUp = async (index: number) => {
     if (index === 0) return;
     const items = [...epcPartners];
     const temp = items[index - 1];
     items[index - 1] = items[index];
     items[index] = temp;
-    reorderEpcPartners(items);
-    onShowToast('Partners reordered');
+    const ok = await reorderEpcPartners(items);
+    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on Supabase.');
   };
 
   // Move partner down
-  const handleMoveDown = (index: number) => {
+  const handleMoveDown = async (index: number) => {
     if (index === epcPartners.length - 1) return;
     const items = [...epcPartners];
     const temp = items[index + 1];
     items[index + 1] = items[index];
     items[index] = temp;
-    reorderEpcPartners(items);
-    onShowToast('Partners reordered');
+    const ok = await reorderEpcPartners(items);
+    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on Supabase.');
   };
 
   // Trigger file input for a specific partner
@@ -142,12 +159,16 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
       if (logoUploadTargetId === 'new-partner') {
         setNewPartnerLogoUrl(item.url);
       } else {
-        updateEpcPartner(logoUploadTargetId, { logoUrl: item.url });
+        const ok = await updateEpcPartner(logoUploadTargetId, { logoUrl: item.url });
+        if (!ok) {
+          onShowToast('Logo uploaded, but failed to save partner record on Supabase.');
+          return;
+        }
       }
       onShowToast(`Logo "${item.name}" updated successfully`);
     } catch (err) {
       console.error(err);
-      onShowToast('Failed to upload partner logo');
+      onShowToast(err instanceof Error ? err.message : 'Failed to upload partner logo');
     } finally {
       setIsUploadingLogo(false);
       setLogoUploadTargetId(null);
@@ -156,21 +177,29 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
   };
 
   // Select from media library
-  const handleSelectMediaLogo = (url: string) => {
+  const handleSelectMediaLogo = async (url: string) => {
     if (!pickerTargetPartnerId) return;
     if (pickerTargetPartnerId === 'new-partner') {
       setNewPartnerLogoUrl(url);
     } else {
-      updateEpcPartner(pickerTargetPartnerId, { logoUrl: url });
+      const ok = await updateEpcPartner(pickerTargetPartnerId, { logoUrl: url });
+      if (!ok) {
+        onShowToast('Failed to save partner logo on Supabase.');
+        return;
+      }
     }
     setPickerTargetPartnerId(null);
     onShowToast('Partner logo updated from library');
   };
 
   // Reset to default partners
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
     if (window.confirm('Reset EPC partners and title back to original defaults?')) {
-      resetEpcPartners();
+      const ok = await resetEpcPartners();
+      if (!ok) {
+        onShowToast('Failed to reset EPC partners on Supabase.');
+        return;
+      }
       setSectionTitle('Trusted by Leading EPC Contractors & Tier-1 Developers');
       setSectionSubtitle('Delivering structural fiber reinforcement across Southeast Asia and global mega-projects');
       onShowToast('EPC Partners reset to defaults');
@@ -184,7 +213,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
         type="file"
         ref={fileInputRef}
         onChange={handleLogoFileChange}
-        accept="image/png,image/jpeg,image/svg+xml,image/webp"
+        accept="image/png,image/jpeg,image/webp,image/gif"
         className="hidden"
       />
 

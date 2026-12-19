@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
+import { sanitizeHref } from '../lib/urlSafety';
 import { Phone, PhoneCall, ChevronUp, ChevronDown, Facebook, Youtube, Linkedin, MessageCircle, ExternalLink, Sparkles } from 'lucide-react';
 
 // Custom SVG Icons for Zalo and TikTok
@@ -35,12 +36,17 @@ export const FloatingCallButton: React.FC = () => {
   const phoneSubtitle = branding.hotlineSubtitle || 'Direct Engineering Hotline';
 
   const social = branding.socialLinks || {};
+  const zaloHref = sanitizeHref(social.zalo?.url);
+  const facebookHref = sanitizeHref(social.facebook?.url);
+  const linkedinHref = sanitizeHref(social.linkedin?.url);
+  const youtubeHref = sanitizeHref(social.youtube?.url);
+  const tiktokHref = sanitizeHref(social.tiktok?.url);
   const activeSocialCount = [
-    social.zalo?.enabled !== false && social.zalo?.url,
-    social.facebook?.enabled !== false && social.facebook?.url,
-    social.linkedin?.enabled !== false && social.linkedin?.url,
-    social.youtube?.enabled !== false && social.youtube?.url,
-    social.tiktok?.enabled !== false && social.tiktok?.url,
+    social.zalo?.enabled !== false && zaloHref,
+    social.facebook?.enabled !== false && facebookHref,
+    social.linkedin?.enabled !== false && linkedinHref,
+    social.youtube?.enabled !== false && youtubeHref,
+    social.tiktok?.enabled !== false && tiktokHref,
   ].filter(Boolean).length;
 
   return (
@@ -65,10 +71,10 @@ export const FloatingCallButton: React.FC = () => {
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {/* Zalo */}
-            {social.zalo?.enabled !== false && social.zalo?.url && (
+            {social.zalo?.enabled !== false && zaloHref && (
               <a
                 id="floating-social-zalo"
-                href={social.zalo.url}
+                href={zaloHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Chat with HOKI Engineering on Zalo"
@@ -80,10 +86,10 @@ export const FloatingCallButton: React.FC = () => {
             )}
 
             {/* Facebook */}
-            {social.facebook?.enabled !== false && social.facebook?.url && (
+            {social.facebook?.enabled !== false && facebookHref && (
               <a
                 id="floating-social-facebook"
-                href={social.facebook.url}
+                href={facebookHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Follow HOKI on Facebook"
@@ -95,10 +101,10 @@ export const FloatingCallButton: React.FC = () => {
             )}
 
             {/* LinkedIn */}
-            {social.linkedin?.enabled !== false && social.linkedin?.url && (
+            {social.linkedin?.enabled !== false && linkedinHref && (
               <a
                 id="floating-social-linkedin"
-                href={social.linkedin.url}
+                href={linkedinHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Connect with HOKI on LinkedIn"
@@ -110,10 +116,10 @@ export const FloatingCallButton: React.FC = () => {
             )}
 
             {/* YouTube */}
-            {social.youtube?.enabled !== false && social.youtube?.url && (
+            {social.youtube?.enabled !== false && youtubeHref && (
               <a
                 id="floating-social-youtube"
-                href={social.youtube.url}
+                href={youtubeHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Watch HOKI Engineering Videos on YouTube"
@@ -125,10 +131,10 @@ export const FloatingCallButton: React.FC = () => {
             )}
 
             {/* TikTok */}
-            {social.tiktok?.enabled !== false && social.tiktok?.url && (
+            {social.tiktok?.enabled !== false && tiktokHref && (
               <a
                 id="floating-social-tiktok"
-                href={social.tiktok.url}
+                href={tiktokHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Follow HOKI on TikTok"

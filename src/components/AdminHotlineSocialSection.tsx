@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
+import { sanitizeHref } from '../lib/urlSafety';
 import { ZaloIcon, TikTokIcon } from './FloatingCallButton';
 import {
   Phone,
@@ -32,6 +33,7 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
   const [hotlineLabel, setHotlineLabel] = useState(branding.hotlineLabel || 'CALL NOW');
   const [hotlineSubtitle, setHotlineSubtitle] = useState(branding.hotlineSubtitle || 'Direct Engineering Support');
   const [hotlineEnabled, setHotlineEnabled] = useState(branding.hotlineEnabled !== false);
+  const [contactEmail, setContactEmail] = useState(branding.contactEmail || 'engineering@hoki-fiber.com');
 
   // Local state for Social Media Links
   const currentSocial = branding.socialLinks || {};
@@ -54,33 +56,79 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
 
   const cleanPhone = hotlinePhone.replace(/[^0-9+]/g, '');
 
-  const handleSave = (e?: React.FormEvent) => {
+  const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    updateBranding({
+    const safeUrl = (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
+      return sanitizeHref(trimmed);
+    };
+
+    const invalid = [
+      ['Facebook', facebookUrl],
+      ['Zalo', zaloUrl],
+      ['LinkedIn', linkedinUrl],
+      ['YouTube', youtubeUrl],
+      ['TikTok', tiktokUrl]
+    ].find(([, val]) => val.trim() && !safeUrl(val));
+
+    if (invalid) {
+      onShowToast(`Invalid ${invalid[0]} URL. Please use an https:// or http:// link.`);
+      return;
+    }
+
+    const ok = await updateBranding({
       hotlinePhone: hotlinePhone.trim() || '0916 576 156',
       hotlineLabel: hotlineLabel.trim() || 'CALL NOW',
       hotlineSubtitle: hotlineSubtitle.trim() || 'Direct Engineering Support',
       hotlineEnabled: hotlineEnabled,
+      contactEmail: contactEmail.trim() || 'engineering@hoki-fiber.com',
       socialLinks: {
-        facebook: { url: facebookUrl.trim(), enabled: facebookEnabled },
-        zalo: { url: zaloUrl.trim(), enabled: zaloEnabled },
-        linkedin: { url: linkedinUrl.trim(), enabled: linkedinEnabled },
-        youtube: { url: youtubeUrl.trim(), enabled: youtubeEnabled },
-        tiktok: { url: tiktokUrl.trim(), enabled: tiktokEnabled }
+        facebook: { url: safeUrl(facebookUrl), enabled: facebookEnabled },
+        zalo: { url: safeUrl(zaloUrl), enabled: zaloEnabled },
+        linkedin: { url: safeUrl(linkedinUrl), enabled: linkedinEnabled },
+        youtube: { url: safeUrl(youtubeUrl), enabled: youtubeEnabled },
+        tiktok: { url: safeUrl(tiktokUrl), enabled: tiktokEnabled }
       }
     });
 
+    if (!ok) {
+      onShowToast('Failed to save Hotline & Social settings to Supabase. Check your admin login.');
+      return;
+    }
+
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
-    onShowToast('Hotline & Social Media channels updated successfully!');
+    onShowToast('Hotline, email & social channels saved to Supabase!');
   };
 
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
+    const ok = await updateBranding({
+      hotlinePhone: '0916 576 156',
+      hotlineLabel: 'CALL NOW',
+      hotlineSubtitle: 'Direct Engineering Support',
+      hotlineEnabled: true,
+      contactEmail: 'engineering@hoki-fiber.com',
+      socialLinks: {
+        facebook: { url: 'https://www.facebook.com', enabled: true },
+        zalo: { url: 'https://zalo.me/0916576156', enabled: true },
+        linkedin: { url: 'https://www.linkedin.com', enabled: true },
+        youtube: { url: 'https://www.youtube.com/@hokimetal', enabled: true },
+        tiktok: { url: 'https://www.tiktok.com/@hokimetal', enabled: true }
+      }
+    });
+
+    if (!ok) {
+      onShowToast('Failed to reset settings on Supabase. Check your admin login.');
+      return;
+    }
+
     setHotlinePhone('0916 576 156');
     setHotlineLabel('CALL NOW');
     setHotlineSubtitle('Direct Engineering Support');
     setHotlineEnabled(true);
+    setContactEmail('engineering@hoki-fiber.com');
 
     setFacebookUrl('https://www.facebook.com');
     setFacebookEnabled(true);
@@ -96,20 +144,6 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
 
     setTiktokUrl('https://www.tiktok.com/@hokimetal');
     setTiktokEnabled(true);
-
-    updateBranding({
-      hotlinePhone: '0916 576 156',
-      hotlineLabel: 'CALL NOW',
-      hotlineSubtitle: 'Direct Engineering Support',
-      hotlineEnabled: true,
-      socialLinks: {
-        facebook: { url: 'https://www.facebook.com', enabled: true },
-        zalo: { url: 'https://zalo.me/0916576156', enabled: true },
-        linkedin: { url: 'https://www.linkedin.com', enabled: true },
-        youtube: { url: 'https://www.youtube.com/@hokimetal', enabled: true },
-        tiktok: { url: 'https://www.tiktok.com/@hokimetal', enabled: true }
-      }
-    });
 
     onShowToast('Hotline & Social Channels reset to official defaults');
   };
@@ -234,6 +268,22 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
               <p className="text-[11px] text-[#00356a]/60 mt-1">
                 Formats cleanly on mobile devices as <code className="text-[#006e21] font-bold">tel:{cleanPhone}</code>.
               </p>
+            </div>
+
+            {/* Contact Email Input (synced to Footer & Contact Page) */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#00356a] mb-1.5 flex items-center justify-between">
+                <span>Engineering Contact Email</span>
+                <span className="text-[10px] text-[#006e21] font-semibold">Synced to Footer &amp; Contact</span>
+              </label>
+              <input
+                id="admin-contact-email-input"
+                type="email"
+                placeholder="engineering@hoki-fiber.com"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl text-sm font-medium text-[#00356a] bg-[#f4f6f8] border border-[#dce0e6] shadow-bubble-inset focus:outline-none focus:ring-2 focus:ring-[#006e21]"
+              />
             </div>
 
             {/* Button Label & Subtitle */}

@@ -51,3 +51,18 @@ test('legacy article mandatory columns are populated from the document', async (
   assert.equal(stored.abstract, item.contentSnippet);
   assert.equal(stored.slug, 'a');
 });
+
+test('insert mode calls client insert instead of upsert for visitor submissions', async () => {
+  let inserted = null;
+  let upserted = false;
+  const client = {
+    from: () => ({
+      insert: async (row) => { inserted = row; return { error: null }; },
+      upsert: async () => { upserted = true; return { error: null }; },
+    })
+  };
+  await writeDocument(client, 'consultation_requests', { id: 'req-1', status: 'new', data: { id: 'req-1', status: 'new' } }, {}, 'insert');
+  assert.equal(upserted, false);
+  assert.equal(inserted.id, 'req-1');
+  assert.equal(inserted.status, 'new');
+});

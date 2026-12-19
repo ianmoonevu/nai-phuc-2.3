@@ -22,6 +22,9 @@ export interface ConsultationRequest {
   submittedAt: string;
   notes?: string;
   status: 'new' | 'reviewed' | 'in-progress' | 'completed';
+  attachmentPath?: string;
+  attachmentName?: string;
+  attachmentSize?: string;
 }
 
 export interface ProjectGalleryItem {
@@ -104,6 +107,7 @@ export interface FiberProduct {
   length: string;
   coating: string;
   image?: string;
+  tdsUrl?: string;
   standards: string[];
 }
 
@@ -200,6 +204,7 @@ export interface SiteBranding {
   hotlineLabel?: string; // Default: 'CALL NOW'
   hotlineSubtitle?: string; // Default: 'Direct Engineering Desk'
   hotlineEnabled?: boolean; // Default: true
+  contactEmail?: string; // Default: 'engineering@hoki-fiber.com'
 
   // Social Media Links
   socialLinks?: SiteSocialLinks;

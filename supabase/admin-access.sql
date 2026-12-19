@@ -47,6 +47,32 @@ begin
   end loop;
 end $$;
 
+-- Harden public 'media' bucket: disallow SVG uploads to prevent stored XSS
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'media',
+  'media',
+  true,
+  20971520,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']::text[]
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = 20971520,
+  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']::text[];
+
+-- Provision private 'client-drawings' dropbox bucket (visitors can upload only; admins read/manage)
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES (
+  'client-drawings',
+  'client-drawings',
+  false,
+  15728640
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = false,
+  file_size_limit = 15728640;
+
 drop policy if exists "Public Access media bucket" on storage.objects;
 drop policy if exists hoki_media_read on storage.objects;
 drop policy if exists hoki_media_admin on storage.objects;
@@ -58,4 +84,15 @@ create policy hoki_media_admin on storage.objects for all to authenticated using
 create policy hoki_media_insert_gate on storage.objects as restrictive for insert to anon,authenticated with check (bucket_id<>'media' or (select public.is_site_admin()));
 create policy hoki_media_update_gate on storage.objects as restrictive for update to anon,authenticated using (bucket_id<>'media' or (select public.is_site_admin())) with check (bucket_id<>'media' or (select public.is_site_admin()));
 create policy hoki_media_delete_gate on storage.objects as restrictive for delete to anon,authenticated using (bucket_id<>'media' or (select public.is_site_admin()));
+
+drop policy if exists hoki_drawings_visitor_insert on storage.objects;
+drop policy if exists hoki_drawings_admin on storage.objects;
+drop policy if exists hoki_drawings_select_gate on storage.objects;
+drop policy if exists hoki_drawings_update_gate on storage.objects;
+drop policy if exists hoki_drawings_delete_gate on storage.objects;
+create policy hoki_drawings_visitor_insert on storage.objects for insert to anon,authenticated with check (bucket_id='client-drawings');
+create policy hoki_drawings_admin on storage.objects for all to authenticated using (bucket_id='client-drawings' and (select public.is_site_admin())) with check (bucket_id='client-drawings' and (select public.is_site_admin()));
+create policy hoki_drawings_select_gate on storage.objects as restrictive for select to anon,authenticated using (bucket_id<>'client-drawings' or (select public.is_site_admin()));
+create policy hoki_drawings_update_gate on storage.objects as restrictive for update to anon,authenticated using (bucket_id<>'client-drawings' or (select public.is_site_admin())) with check (bucket_id<>'client-drawings' or (select public.is_site_admin()));
+create policy hoki_drawings_delete_gate on storage.objects as restrictive for delete to anon,authenticated using (bucket_id<>'client-drawings' or (select public.is_site_admin()));
 commit;

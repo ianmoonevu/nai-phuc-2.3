@@ -203,7 +203,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setIsEditingArticle(true);
   };
 
-  const handleSaveArticle = (e: React.FormEvent) => {
+  const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentArticle) return;
 
@@ -213,21 +213,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     };
 
     const exists = articles.some((a) => a.id === updated.id);
-    if (exists) {
-      updateArticle(updated.id, updated);
-      showToast(`Article "${updated.title}" successfully updated`);
-    } else {
-      addArticle(updated);
-      showToast(`New article "${updated.title}" created`);
+    const ok = exists ? await updateArticle(updated.id, updated) : await addArticle(updated);
+    if (!ok) {
+      showToast('Failed to save article to Supabase. Please check your admin session.');
+      return;
     }
+    showToast(exists ? `Article "${updated.title}" saved to Supabase` : `New article "${updated.title}" created`);
     setIsEditingArticle(false);
     setCurrentArticle(null);
   };
 
-  const handleDeleteArticle = (id: string, title: string) => {
+  const handleDeleteArticle = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete article "${title}"?`)) {
-      deleteArticle(id);
-      showToast(`Article deleted`);
+      const ok = await deleteArticle(id);
+      showToast(ok ? 'Article deleted' : 'Failed to delete article on Supabase.');
     }
   };
 
@@ -288,7 +287,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setIsEditingProject(true);
   };
 
-  const handleSaveProject = (e: React.FormEvent) => {
+  const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentProject) return;
 
@@ -299,21 +298,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     };
 
     const exists = projects.some((p) => p.id === projectToSave.id);
-    if (exists) {
-      updateProject(projectToSave.id, projectToSave);
-      showToast(`Project "${projectToSave.title}" updated (Slug: /projects/${projectToSave.slug})`);
-    } else {
-      addProject(projectToSave);
-      showToast(`New project "${projectToSave.title}" created (Slug: /projects/${projectToSave.slug})`);
+    const ok = exists ? await updateProject(projectToSave.id, projectToSave) : await addProject(projectToSave);
+    if (!ok) {
+      showToast('Failed to save project to Supabase. Please check your admin session.');
+      return;
     }
+    showToast(
+      exists
+        ? `Project "${projectToSave.title}" saved (Slug: /projects/${projectToSave.slug})`
+        : `New project "${projectToSave.title}" created (Slug: /projects/${projectToSave.slug})`
+    );
     setIsEditingProject(false);
     setCurrentProject(null);
   };
 
-  const handleDeleteProject = (id: string, title: string) => {
+  const handleDeleteProject = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete project "${title}"?`)) {
-      deleteProject(id);
-      showToast(`Project deleted`);
+      const ok = await deleteProject(id);
+      showToast(ok ? 'Project deleted' : 'Failed to delete project on Supabase.');
     }
   };
 
@@ -405,12 +407,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         break;
       case 'quick-project-cover':
         if (target.projectId) {
-          updateProject(target.projectId, { image: item.url });
+          void updateProject(target.projectId, { image: item.url }).then((ok) => {
+            if (!ok) showToast('Failed to save project cover image on Supabase.');
+          });
         }
         break;
       case 'quick-article-cover':
         if (target.articleId) {
-          updateArticle(target.articleId, { image: item.url });
+          void updateArticle(target.articleId, { image: item.url }).then((ok) => {
+            if (!ok) showToast('Failed to save article cover image on Supabase.');
+          });
         }
         break;
     }
@@ -436,7 +442,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       }
     } catch (err) {
       console.error(err);
-      showToast('Error uploading image. Please try again.');
+      showToast(err instanceof Error ? err.message : 'Error uploading image. Please try again.');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -477,12 +483,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setIsUploading(true);
     try {
       const item = await uploadImageFile(file, 'general');
-      replaceMediaItem(replaceMediaTargetId, item.url, item.name);
+      const ok = await replaceMediaItem(replaceMediaTargetId, item.url, item.name);
+      if (!ok) {
+        showToast('Image uploaded, but failed to update media record on Supabase.');
+        return;
+      }
       setJustUploadedMediaId(replaceMediaTargetId);
       showToast(`Picture replaced and updated across all projects and articles!`);
     } catch (err) {
       console.error(err);
-      showToast('Failed to replace picture');
+      showToast(err instanceof Error ? err.message : 'Failed to replace picture');
     } finally {
       setIsUploading(false);
       setReplaceMediaTargetId(null);
@@ -1114,9 +1124,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </button>
                     {/* 1 MORE HIGHLIGHT BUTTON: Toggles project to appear in track record at mainpage */}
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         const nextHighlight = !proj.isHighlight;
-                        updateProject(proj.id, { isHighlight: nextHighlight });
+                        const ok = await updateProject(proj.id, { isHighlight: nextHighlight });
+                        if (!ok) {
+                          showToast('Failed to update highlight status on Supabase.');
+                          return;
+                        }
                         showToast(
                           nextHighlight
                             ? `★ "${proj.title}" highlighted! It now appears in Track Record at mainpage.`
@@ -1371,10 +1385,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       </button>
 
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           if (window.confirm(`Delete image "${item.name}" from media library?`)) {
-                            deleteMediaItem(item.id);
-                            showToast('Image deleted from library');
+                            const ok = await deleteMediaItem(item.id);
+                            showToast(ok ? 'Image deleted from library' : 'Failed to delete image on Supabase.');
                           }
                         }}
                         className="p-1.5 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all cursor-pointer border border-rose-200"
@@ -2707,8 +2721,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   {projects.map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => {
-                        updateProject(p.id, { image: selectedMediaForAssign.url });
+                      onClick={async () => {
+                        const ok = await updateProject(p.id, { image: selectedMediaForAssign.url });
+                        if (!ok) {
+                          showToast('Failed to save project cover image on Supabase.');
+                          return;
+                        }
                         setSelectedMediaForAssign(null);
                         showToast(`Set as cover photo for project "${p.title}"!`);
                       }}
@@ -2729,8 +2747,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   {articles.map((a) => (
                     <button
                       key={a.id}
-                      onClick={() => {
-                        updateArticle(a.id, { image: selectedMediaForAssign.url });
+                      onClick={async () => {
+                        const ok = await updateArticle(a.id, { image: selectedMediaForAssign.url });
+                        if (!ok) {
+                          showToast('Failed to save article cover image on Supabase.');
+                          return;
+                        }
                         setSelectedMediaForAssign(null);
                         showToast(`Set as cover photo for article "${a.title}"!`);
                       }}
@@ -2761,9 +2783,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         <QuickPhotoManagerModal
           project={quickPhotoProject}
           onClose={() => setQuickPhotoProject(null)}
-          onSave={(updated) => {
-            updateProject(updated.id, updated);
-            showToast(`Photo gallery updated for "${updated.title}"`);
+          onSave={async (updated) => {
+            const ok = await updateProject(updated.id, updated);
+            showToast(ok ? `Photo gallery updated for "${updated.title}"` : 'Failed to save gallery updates on Supabase.');
           }}
         />
       )}
@@ -2773,9 +2795,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         <QuickArticlePhotoManagerModal
           article={quickPhotoArticle}
           onClose={() => setQuickPhotoArticle(null)}
-          onSave={(updated) => {
-            updateArticle(updated.id, updated);
-            showToast(`Visual figures updated for "${updated.title}"`);
+          onSave={async (updated) => {
+            const ok = await updateArticle(updated.id, updated);
+            showToast(ok ? `Visual figures updated for "${updated.title}"` : 'Failed to save visual figures on Supabase.');
           }}
         />
       )}

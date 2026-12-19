@@ -17,7 +17,8 @@ test('legacy v3 backup updates matching IDs without resetting other sections or 
  assert.deepEqual(next.articles, content.articles);
 });
 test('reject malformed sections, unsupported formats and duplicate product IDs before restore', () => {
- for(const input of [{version:'9.0',projects:[]},{branding:[]},{products:[product,product]},{products:[]},{products:[{...product,keyMetric1:null}]},{products:[{...product,image:'javascript:alert(1)'}]}]) assert.throws(()=>validateBackup(input));
+ for(const input of [{version:'9.0',projects:[]},{branding:[]},{products:[product,product]},{products:[]},{products:[{...product,keyMetric1:null}]},{products:[{...product,image:'javascript:alert(1)'}]},{products:[{...product,tdsUrl:'javascript:alert(1)'}]}]) assert.throws(()=>validateBackup(input));
+ assert.doesNotThrow(()=>validateBackup({products:[{...product,tdsUrl:'https://hokimetal.vn/docs/hf-8060.pdf'}]}));
 });
 test('partial backup contains only the requested collection', () => {
  assert.deepEqual(Object.keys(createBackup(content,'projects')).sort(),['backupType','exportedAt','projects','version']);

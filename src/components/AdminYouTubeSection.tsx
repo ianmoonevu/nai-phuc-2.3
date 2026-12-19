@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
+import { sanitizeHref } from '../lib/urlSafety';
 import { parseYouTubeInput, ParsedYouTubeInfo } from '../utils/youtube';
 import {
   Play,
@@ -109,21 +110,27 @@ export const AdminYouTubeSection: React.FC<AdminYouTubeSectionProps> = ({
     onShowToast(`Applied preset: ${preset.title}`);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!urlInput.trim()) {
       onShowToast('Please provide a valid YouTube URL or channel handle');
       return;
     }
 
-    updateBranding({
+    const safeChannelUrl = sanitizeHref(channelUrlInput.trim(), 'https://www.youtube.com/@hokimetal');
+    const ok = await updateBranding({
       mainPageYoutubeUrl: urlInput.trim(),
       mainPageVideoTitle: titleInput.trim() || 'HOKI Steel Fiber Concrete Systems - Official Video',
       mainPageVideoChannelName: channelNameInput.trim() || '@hokimetal',
-      mainPageVideoChannelUrl: channelUrlInput.trim() || 'https://www.youtube.com/@hokimetal',
+      mainPageVideoChannelUrl: safeChannelUrl,
       mainPageVideoAutoplay: autoplay,
       mainPageVideoMuted: muted,
       mainPageVideoDefaultOpen: defaultOpen
     });
+
+    if (!ok) {
+      onShowToast('Failed to save YouTube video settings to Supabase. Check your admin login.');
+      return;
+    }
 
     onShowToast('YouTube video successfully updated & published to Main Page!');
   };
@@ -269,7 +276,7 @@ export const AdminYouTubeSection: React.FC<AdminYouTubeSectionProps> = ({
                   </button>
 
                   <a
-                    href={urlInput.startsWith('http') ? urlInput : `https://www.youtube.com/${urlInput}`}
+                    href={sanitizeHref(urlInput.startsWith('http') ? urlInput : `https://www.youtube.com/${urlInput}`, 'https://www.youtube.com/@hokimetal')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-3 rounded-xl bg-[#f4f6f8] hover:bg-white text-[#00356a] border border-[#e2e6eb] shadow-bubble-sm flex items-center justify-center transition-all cursor-pointer"

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Download, FileText, CheckCircle2, Shield, Layers, Award } from 'lucide-react';
 import { FiberProduct } from '../types';
+import { sanitizeHref } from '../lib/urlSafety';
 
 interface DossierModalProps {
   product: FiberProduct | null;
@@ -12,12 +13,18 @@ export const DossierModal: React.FC<DossierModalProps> = ({ product, onClose }) 
 
   if (!product) return null;
 
+  const pdfHref = sanitizeHref(product.tdsUrl);
+
   const handleDownload = () => {
     setIsDownloaded(true);
+    if (pdfHref) {
+      window.open(pdfHref, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setTimeout(() => {
-      // Create a virtual download trigger
+      // Fallback plain-text summary when no official PDF TDS has been uploaded yet
       const blob = new Blob([
-        `HOKI TECHNICAL DOSSIER: ${product.name} (${product.series})\n` +
+        `HOKI TECHNICAL SPECIFICATION SUMMARY: ${product.name} (${product.series})\n` +
         `Standards: ${product.standards.join(', ')}\n` +
         `Tensile Strength: ${product.tensileStrength}\n` +
         `Aspect Ratio: ${product.aspectRatio}\n` +
@@ -28,12 +35,12 @@ export const DossierModal: React.FC<DossierModalProps> = ({ product, onClose }) 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `HOKI-${product.id}-Technical-Dossier.txt`;
+      a.download = `HOKI-${product.id}-Spec-Summary.txt`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    }, 600);
+    }, 300);
   };
 
   return (
@@ -128,7 +135,7 @@ export const DossierModal: React.FC<DossierModalProps> = ({ product, onClose }) 
         <div className="mt-6 pt-4 border-t border-[#e2e6eb] flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-[11px] text-[#00356a]/70 flex items-center gap-1.5">
             <FileText className="w-4 h-4 text-[#006e21]" />
-            <span>Format: Official Certified Technical Datasheet (.PDF, 2.4 MB)</span>
+            <span>{pdfHref ? 'Format: Official Certified Technical Datasheet (.PDF)' : 'Format: Technical Specification Summary (.TXT)'}</span>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -144,12 +151,12 @@ export const DossierModal: React.FC<DossierModalProps> = ({ product, onClose }) 
               {isDownloaded ? (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Dossier Downloaded</span>
+                  <span>{pdfHref ? 'Datasheet Opened' : 'Summary Downloaded'}</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>Download Full TDS</span>
+                  <span>{pdfHref ? 'Download Full PDF TDS' : 'Download Spec Summary (.TXT)'}</span>
                 </>
               )}
             </button>

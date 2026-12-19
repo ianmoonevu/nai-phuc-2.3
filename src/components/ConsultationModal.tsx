@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, ShieldCheck, Upload, Send } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, CheckCircle2, ShieldCheck, Upload, Send, AlertCircle, Paperclip } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { uploadClientDrawingToSupabase } from '../lib/supabaseSync';
+import { checkFormGuard, recordFormSubmit } from '../lib/formGuard';
 
 interface ConsultationModalProps {
   isOpen: boolean;
@@ -11,10 +13,14 @@ interface ConsultationModalProps {
 export const ConsultationModal: React.FC<ConsultationModalProps> = ({
   isOpen,
   onClose,
-  defaultTopic = 'Slab Reinforcement Consultation',
 }) => {
-  const { addConsultationRequest } = useData();
+  const { addConsultationRequest, branding } = useData();
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     firm: '',
@@ -25,6 +31,9 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
     targetDate: '',
     notes: '',
   });
+
+  const contactPhone = branding.hotlinePhone || '0916 576 156';
+  const contactEmail = branding.contactEmail || 'engineering@hoki-fiber.com';
 
   // Lock body scroll when modal is active
   useEffect(() => {
@@ -39,23 +48,85 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Persist directly into Admin Consultation store
-    addConsultationRequest({
-      name: formData.name || 'Anonymous Specifier',
-      firm: formData.firm || 'Independent Engineering Firm',
-      email: formData.email || 'engineer@consultant.com',
-      phone: formData.phone,
-      projectType: `Direct Consultation: ${formData.projectType}`,
-      slabArea: formData.slabArea,
-      targetDate: formData.targetDate,
-      notes: formData.notes,
-      status: 'new'
+  const resetForm = () => {
+    setSubmitted(false);
+    setErrorMessage(null);
+    setAttachmentFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setFormData({
+      name: '',
+      firm: '',
+      email: '',
+      phone: '',
+      projectType: 'Industrial Flooring',
+      slabArea: '',
+      targetDate: '',
+      notes: '',
     });
+  };
 
-    setSubmitted(true);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMessage(null);
+
+    const guard = checkFormGuard('consultation_modal', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) {
+        setSubmitted(true);
+        return;
+      }
+      setErrorMessage(guard.message || 'Please wait before submitting again.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let attachmentPath: string | undefined;
+      let attachmentName: string | undefined;
+      let attachmentSize: string | undefined;
+
+      if (attachmentFile) {
+        const uploaded = await uploadClientDrawingToSupabase(attachmentFile);
+        attachmentPath = uploaded.path;
+        attachmentName = uploaded.fileName;
+        attachmentSize = uploaded.size;
+      }
+
+      const result = await addConsultationRequest({
+        name: formData.name.trim(),
+        firm: formData.firm.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim() || undefined,
+        projectType: `Direct Consultation: ${formData.projectType}`,
+        slabArea: formData.slabArea.trim() || undefined,
+        targetDate: formData.targetDate.trim() || undefined,
+        notes: formData.notes.trim() || undefined,
+        status: 'new',
+        attachmentPath,
+        attachmentName,
+        attachmentSize,
+      });
+
+      if (!result.ok) {
+        setErrorMessage(
+          result.error ||
+            `Unable to submit your request right now. Please call ${contactPhone} or email ${contactEmail}.`
+        );
+        return;
+      }
+
+      recordFormSubmit('consultation_modal');
+      setSubmitted(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : `Unable to submit your request right now. Please call ${contactPhone} or email ${contactEmail}.`
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -83,47 +154,41 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
               <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10" />
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-[#00356a]">
-              Consultation Queued in Admin Panel
+              Consultation Request Received
             </h3>
             <p className="text-xs sm:text-sm text-[#00356a]/70 max-w-md mt-2 leading-relaxed">
-              Thank you, <span className="font-semibold text-[#00356a]">{formData.name || 'Engineer'}</span>. Your technical inquiry has been recorded and submitted to the <span className="font-semibold text-[#006e21]">Recent Structural Consultation Inquiries</span> queue in the Admin Panel.
+              Thank you, <span className="font-semibold text-[#00356a]">{formData.name || 'Engineer'}</span>. Your inquiry has been received by the HOKI Engineering Desk. A specialist will respond to <span className="font-semibold text-[#00356a]">{formData.email}</span> shortly.
             </p>
             <div className="mt-4 p-4 rounded-2xl bg-[#f4f6f8] border border-[#e2e6eb] max-w-md w-full text-left text-xs text-[#00356a] space-y-1.5">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-[#00356a]/60">Firm / Project:</span>
                 <span className="font-semibold">{formData.firm || 'Independent'}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-[#00356a]/60">Contact Email:</span>
                 <span className="font-semibold">{formData.email}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-[#00356a]/60">Application:</span>
                 <span className="font-bold text-[#006e21]">{formData.projectType}</span>
               </div>
+              {attachmentFile && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#00356a]/60">Attachment:</span>
+                  <span className="font-semibold truncate max-w-[220px]">{attachmentFile.name}</span>
+                </div>
+              )}
             </div>
             <div className="mt-6 sm:mt-8 flex flex-wrap items-center justify-center gap-3 w-full">
               <button
-                onClick={() => {
-                  setSubmitted(false);
-                  setFormData({
-                    name: '',
-                    firm: '',
-                    email: '',
-                    phone: '',
-                    projectType: 'Industrial Flooring',
-                    slabArea: '',
-                    targetDate: '',
-                    notes: '',
-                  });
-                }}
+                onClick={resetForm}
                 className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#f4f6f8] hover:bg-[#e2e6eb] text-[#00356a] text-xs font-bold uppercase tracking-wider shadow-bubble-sm cursor-pointer transition-all min-h-[44px]"
               >
                 Submit Another Inquiry
               </button>
               <button
                 onClick={() => {
-                  setSubmitted(false);
+                  resetForm();
                   onClose();
                 }}
                 className="w-full sm:w-auto px-8 py-3 rounded-full bg-[#00356a] text-white text-xs font-bold uppercase tracking-wider shadow-bubble-sm hover:bg-[#002244] cursor-pointer transition-all min-h-[44px]"
@@ -146,7 +211,32 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
               Connect with our structural laboratory team for custom TR34 dosage optimization, flexural toughness modeling, and full rebar mesh displacement calculations.
             </p>
 
+            {errorMessage && (
+              <div role="alert" className="mt-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <div>
+                  <p className="font-semibold">{errorMessage}</p>
+                  <p className="text-[11px] mt-1 text-rose-700/90">
+                    Direct support: <span className="font-bold">{contactPhone}</span> · <span className="font-bold">{contactEmail}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="mt-5 sm:mt-6 space-y-3.5 sm:space-y-4">
+              {/* Honeypot field for bot filtering */}
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="consultation-website-field">Website</label>
+                <input
+                  id="consultation-website-field"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-[11px] sm:text-xs font-bold text-[#00356a] uppercase tracking-wider mb-1">
@@ -248,31 +338,71 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
                 />
               </div>
 
-              {/* Drawing Upload Pill */}
-              <div className="p-3 bg-[#f4f6f8] rounded-2xl border border-dashed border-[#c2c8d2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-[#00356a]/70">
-                  <Upload className="w-4 h-4 text-[#006e21] shrink-0" />
-                  <span>Attach Structural Drawings / CAD (.dwg, .pdf up to 50MB)</span>
-                </div>
-                <span className="text-[10px] font-semibold bg-white px-2.5 py-1 rounded-full text-[#00356a] shadow-sm border border-[#e2e6eb] self-end sm:self-auto">
-                  Optional
-                </span>
+              {/* Real Drawing Upload Control */}
+              <div className="p-3 bg-[#f4f6f8] rounded-2xl border border-dashed border-[#c2c8d2] hover:border-[#006e21] transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 relative">
+                <label className="flex items-center gap-2 text-xs text-[#00356a]/80 cursor-pointer flex-1 min-w-0">
+                  {attachmentFile ? (
+                    <Paperclip className="w-4 h-4 text-[#006e21] shrink-0" />
+                  ) : (
+                    <Upload className="w-4 h-4 text-[#006e21] shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {attachmentFile
+                      ? `${attachmentFile.name} (${(attachmentFile.size / 1024 / 1024).toFixed(2)} MB)`
+                      : 'Attach Structural Drawings / CAD (.pdf, .dwg, .dxf, .rvt, .ifc, .jpg, .png — max 15 MB)'}
+                  </span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.dwg,.dxf,.rvt,.ifc,.png,.jpg,.jpeg"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file && file.size > 15 * 1024 * 1024) {
+                        setErrorMessage('Attachment exceeds the 15 MB limit.');
+                        e.target.value = '';
+                        setAttachmentFile(null);
+                        return;
+                      }
+                      setErrorMessage(null);
+                      setAttachmentFile(file);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+                {attachmentFile ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachmentFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                    className="text-[10px] font-bold bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-full text-rose-700 border border-rose-200 cursor-pointer self-end sm:self-auto"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-semibold bg-white px-2.5 py-1 rounded-full text-[#00356a] shadow-sm border border-[#e2e6eb] self-end sm:self-auto">
+                    Optional
+                  </span>
+                )}
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-5 py-2.5 rounded-full text-xs font-semibold text-[#00356a]/70 hover:text-[#00356a] cursor-pointer min-h-[44px]"
+                  disabled={submitting}
+                  className="px-5 py-2.5 rounded-full text-xs font-semibold text-[#00356a]/70 hover:text-[#00356a] cursor-pointer min-h-[44px] disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-7 py-3 rounded-full text-xs font-bold uppercase tracking-wider bg-[#006e21] text-white shadow-bubble-sm hover:bg-[#005a1b] hover:shadow-bubble transition-all cursor-pointer min-h-[44px]"
+                  disabled={submitting}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-7 py-3 rounded-full text-xs font-bold uppercase tracking-wider bg-[#006e21] text-white shadow-bubble-sm hover:bg-[#005a1b] hover:shadow-bubble transition-all cursor-pointer min-h-[44px] disabled:opacity-60"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Submit Inquiry</span>
+                  <span>{submitting ? 'Submitting…' : 'Submit Inquiry'}</span>
                 </button>
               </div>
             </form>
@@ -282,4 +412,3 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
     </div>
   );
 };
-

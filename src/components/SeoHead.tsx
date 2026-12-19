@@ -196,7 +196,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
     setMetaTag('property', 'og:url', canonicalUrl);
     setMetaTag('property', 'og:site_name', 'HOKI Structural Fiber');
     setMetaTag('property', 'og:locale', 'en_US');
-    setMetaTag('property', 'og:image', `${BASE_URL}/og-preview.png`);
+    setMetaTag('property', 'og:image', `${BASE_URL}/images/og-preview.png`);
     setMetaTag('property', 'og:image:alt', 'HOKI Structural Fiber — Engineering the Future of Concrete');
     setMetaTag('property', 'og:image:width', '1200');
     setMetaTag('property', 'og:image:height', '630');
@@ -207,7 +207,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
     setMetaTag('name', 'twitter:creator', '@HokiFiber');
     setMetaTag('name', 'twitter:title', meta.title);
     setMetaTag('name', 'twitter:description', meta.description);
-    setMetaTag('name', 'twitter:image', `${BASE_URL}/og-preview.png`);
+    setMetaTag('name', 'twitter:image', `${BASE_URL}/images/og-preview.png`);
 
     // 6. Canonical Link
     setLinkTag('canonical', canonicalUrl);

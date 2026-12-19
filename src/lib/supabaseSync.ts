@@ -488,10 +488,11 @@ export async function fetchConsultationsFromSupabase(): Promise<ConsultationRequ
 
 export async function saveConsultationToSupabase(req: ConsultationRequest, createOnly = false): Promise<boolean> {
   const row = mapConsultationToRow(req);
-  const success = await upsertDocument('consultation_requests', row, req, req.id, createOnly ? 'insert' : 'upsert');
+  const mode: 'insert' | 'upsert' = createOnly ? 'insert' : 'upsert';
+  const success = await upsertDocument('consultation_requests', row, req, req.id, mode);
   if (!success) {
-    // Attempt fallback to alias table 'consultations'
-    return upsertDocument('consultations', row, req, req.id);
+    // Attempt fallback to alias table 'consultations' using the same mode
+    return upsertDocument('consultations', row, req, req.id, mode);
   }
   return true;
 }
@@ -591,6 +592,20 @@ function mapConsultationToRow(req: ConsultationRequest): any {
 // 5. MEDIA ASSET ITEMS & SUPABASE STORAGE ('media' Bucket)
 // =========================================================================
 
+const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf'
+]);
+const ALLOWED_MEDIA_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf']);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB
+const MAX_PDF_BYTES = 20 * 1024 * 1024; // 20MB
+
+const ALLOWED_DRAWING_EXTENSIONS = new Set(['pdf', 'dwg', 'dxf', 'rvt', 'ifc', 'png', 'jpg', 'jpeg']);
+const MAX_DRAWING_BYTES = 15 * 1024 * 1024; // 15MB
+
 export async function uploadFileToSupabaseStorage(
   file: File,
   bucketName: string = 'media',
@@ -599,29 +614,46 @@ export async function uploadFileToSupabaseStorage(
   const supabase = getSupabase();
   if (!supabase) return null;
 
+  const rawExt = (file.name.split('.').pop() || '').toLowerCase().trim();
+  const mime = (file.type || '').toLowerCase().trim();
+
+  if (rawExt === 'svg' || mime === 'image/svg+xml') {
+    throw new Error('SVG uploads are blocked for security reasons. Please upload PNG, JPG, WebP, GIF, or PDF.');
+  }
+  if (!ALLOWED_MEDIA_EXTENSIONS.has(rawExt) || (mime && !ALLOWED_MEDIA_MIME_TYPES.has(mime))) {
+    throw new Error('Unsupported file format. Allowed formats: JPG, PNG, WebP, GIF, PDF.');
+  }
+  const maxBytes = rawExt === 'pdf' || mime === 'application/pdf' ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+  if (file.size > maxBytes) {
+    throw new Error(`File exceeds maximum allowed size (${Math.round(maxBytes / (1024 * 1024))} MB).`);
+  }
+
   try {
-    const ext = file.name.split('.').pop() || 'png';
+    const ext = rawExt;
     const cleanBaseName = file.name
       .replace(/\.[^/.]+$/, '')
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
       .replace(/-+/g, '-')
-      .substring(0, 40);
+      .substring(0, 40) || 'asset';
     const datePrefix = new Date().toISOString().slice(0, 7); // YYYY-MM
-    const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    const filePath = `${category}/${datePrefix}/${uniqueId}-${cleanBaseName}.${ext}`;
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    const safeCategory = category.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'general';
+    const filePath = `${safeCategory}/${datePrefix}/${uniqueId}-${cleanBaseName}.${ext}`;
+
+    const contentType = mime || (ext === 'pdf' ? 'application/pdf' : ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
 
     const { data, error } = await supabase.storage
       .from(bucketName)
       .upload(filePath, file, {
         cacheControl: '3600',
-        upsert: true,
-        contentType: file.type || 'image/jpeg'
+        upsert: false,
+        contentType
       });
 
     if (error) {
       console.warn(`Supabase Storage upload to '${bucketName}' error:`, error.message);
-      return null;
+      throw new Error(error.message || 'Storage upload rejected.');
     }
 
     const { data: publicUrlData } = supabase.storage
@@ -639,6 +671,83 @@ export async function uploadFileToSupabaseStorage(
     };
   } catch (err) {
     console.warn(`Supabase Storage upload exception in bucket '${bucketName}':`, err);
+    throw err instanceof Error ? err : new Error('Storage upload failed.');
+  }
+}
+
+export async function uploadClientDrawingToSupabase(
+  file: File
+): Promise<{ path: string; fileName: string; size: string }> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error('Server storage is not configured. Please email your drawing directly to our engineering desk.');
+  }
+
+  const ext = (file.name.split('.').pop() || '').toLowerCase().trim();
+  if (!ALLOWED_DRAWING_EXTENSIONS.has(ext)) {
+    throw new Error('Unsupported attachment format. Please upload PDF, DWG, DXF, RVT, IFC, PNG, or JPG.');
+  }
+  if (file.size <= 0) {
+    throw new Error('Selected file is empty.');
+  }
+  if (file.size > MAX_DRAWING_BYTES) {
+    throw new Error('Attachment exceeds the 15 MB limit. Please compress the file or share a link in the notes.');
+  }
+
+  const cleanBaseName = file.name
+    .replace(/\.[^/.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '-')
+    .replace(/-+/g, '-')
+    .substring(0, 40) || 'drawing';
+  const datePrefix = new Date().toISOString().slice(0, 7);
+  const randomId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const filePath = `drawings/${datePrefix}/${randomId}-${cleanBaseName}.${ext}`;
+
+  const contentType = file.type || (ext === 'pdf' ? 'application/pdf' : 'application/octet-stream');
+  const { error } = await supabase.storage
+    .from('client-drawings')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType
+    });
+
+  if (error) {
+    throw new Error(`Could not upload attachment: ${error.message}`);
+  }
+
+  const sizeInKb = Math.max(1, Math.round(file.size / 1024));
+  const sizeStr = sizeInKb >= 1024 ? `${(sizeInKb / 1024).toFixed(1)} MB` : `${sizeInKb} KB`;
+
+  return {
+    path: filePath,
+    fileName: file.name,
+    size: sizeStr
+  };
+}
+
+export async function createSignedDrawingUrl(
+  filePath: string,
+  expiresInSeconds: number = 300
+): Promise<string | null> {
+  const supabase = getSupabase();
+  if (!supabase || !filePath) return null;
+
+  try {
+    const { data, error } = await supabase.storage
+      .from('client-drawings')
+      .createSignedUrl(filePath, expiresInSeconds);
+
+    if (error || !data?.signedUrl) {
+      console.warn('Could not create signed drawing URL:', error?.message);
+      return null;
+    }
+    return data.signedUrl;
+  } catch (err) {
+    console.warn('Exception creating signed drawing URL:', err);
     return null;
   }
 }

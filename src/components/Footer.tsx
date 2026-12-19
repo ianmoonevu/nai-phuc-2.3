@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { HokiLogo } from './HokiLogo';
 import { PageRoute } from '../types';
 import { useData } from '../context/DataContext';
+import { sanitizeHref } from '../lib/urlSafety';
+import { checkFormGuard, recordFormSubmit } from '../lib/formGuard';
 import { Mail, CheckCircle2, ArrowUpRight, ShieldCheck, Leaf, Award, ArrowUp, Facebook, Youtube, Linkedin, Globe, PhoneCall } from 'lucide-react';
 import { ZaloIcon, TikTokIcon } from './FloatingCallButton';
 
@@ -14,17 +16,37 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, onOpenAdminLogin }) => {
   const { isAdminAuthenticated, branding, addConsultationRequest } = useData();
   const [email, setEmail] = useState('');
+  const [honeypot, setHoneypot] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
   const [legalModalTitle, setLegalModalTitle] = useState<string | null>(null);
+
+  const contactEmail = branding.contactEmail || 'engineering@hoki-fiber.com';
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
-      addConsultationRequest({
+    if (!email.trim() || subscribing) return;
+    setSubscribeError(null);
+
+    const guard = checkFormGuard('footer_newsletter', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) {
+        setIsSubscribed(true);
+        setEmail('');
+        return;
+      }
+      setSubscribeError(guard.message || 'Please wait before subscribing again.');
+      return;
+    }
+
+    setSubscribing(true);
+    try {
+      const result = await addConsultationRequest({
         name: 'Technical Bulletin Subscriber',
         firm: 'Civil / Materials Specifier',
         email: email.trim(),
@@ -32,8 +54,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
         status: 'new',
         notes: 'Subscribed to monthly HOKI peer-reviewed technical monographs, TR34 design updates, and carbon abatement studies.'
       });
+      if (!result.ok) {
+        setSubscribeError(result.error || 'Could not register your subscription right now. Please try again.');
+        return;
+      }
+      recordFormSubmit('footer_newsletter');
       setIsSubscribed(true);
       setEmail('');
+    } finally {
+      setSubscribing(false);
     }
   };
 
@@ -62,6 +91,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
               </div>
             ) : (
               <>
+                <div className="sr-only" aria-hidden="true">
+                  <input
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
                 <div className="relative w-full sm:w-80">
                   <input
                     id="footer-newsletter-email"
@@ -77,10 +115,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                 <button
                   id="footer-newsletter-submit-btn"
                   type="submit"
-                  className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[#00356a] text-white text-xs font-bold tracking-wider uppercase shadow-bubble-sm hover:bg-[#002244] hover:shadow-bubble transition-all cursor-pointer whitespace-nowrap"
+                  disabled={subscribing}
+                  className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[#00356a] text-white text-xs font-bold tracking-wider uppercase shadow-bubble-sm hover:bg-[#002244] hover:shadow-bubble transition-all cursor-pointer whitespace-nowrap disabled:opacity-60"
                 >
-                  JOIN
+                  {subscribing ? 'SAVING…' : 'JOIN'}
                 </button>
+                {subscribeError && (
+                  <p role="alert" className="w-full sm:w-auto text-[11px] font-semibold text-rose-600">
+                    {subscribeError}
+                  </p>
+                )}
               </>
             )}
           </form>
@@ -168,10 +212,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
               </span>
               <div className="flex flex-wrap items-center gap-2.5">
                 {/* Zalo */}
-                {branding.socialLinks?.zalo?.enabled !== false && branding.socialLinks?.zalo?.url && (
+                {branding.socialLinks?.zalo?.enabled !== false && sanitizeHref(branding.socialLinks?.zalo?.url) && (
                   <a
                     id="footer-social-zalo"
-                    href={branding.socialLinks.zalo.url}
+                    href={sanitizeHref(branding.socialLinks?.zalo?.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Connect with HOKI on Zalo"
@@ -183,10 +227,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                 )}
 
                 {/* Facebook */}
-                {branding.socialLinks?.facebook?.enabled !== false && branding.socialLinks?.facebook?.url && (
+                {branding.socialLinks?.facebook?.enabled !== false && sanitizeHref(branding.socialLinks?.facebook?.url) && (
                   <a
                     id="footer-social-facebook"
-                    href={branding.socialLinks.facebook.url}
+                    href={sanitizeHref(branding.socialLinks?.facebook?.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Follow HOKI on Facebook"
@@ -198,10 +242,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                 )}
 
                 {/* LinkedIn */}
-                {branding.socialLinks?.linkedin?.enabled !== false && branding.socialLinks?.linkedin?.url && (
+                {branding.socialLinks?.linkedin?.enabled !== false && sanitizeHref(branding.socialLinks?.linkedin?.url) && (
                   <a
                     id="footer-social-linkedin"
-                    href={branding.socialLinks.linkedin.url}
+                    href={sanitizeHref(branding.socialLinks?.linkedin?.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Connect with HOKI on LinkedIn"
@@ -213,10 +257,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                 )}
 
                 {/* TikTok */}
-                {branding.socialLinks?.tiktok?.enabled !== false && branding.socialLinks?.tiktok?.url && (
+                {branding.socialLinks?.tiktok?.enabled !== false && sanitizeHref(branding.socialLinks?.tiktok?.url) && (
                   <a
                     id="footer-social-tiktok"
-                    href={branding.socialLinks.tiktok.url}
+                    href={sanitizeHref(branding.socialLinks?.tiktok?.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Watch HOKI on TikTok"
@@ -228,10 +272,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                 )}
 
                 {/* YouTube */}
-                {branding.socialLinks?.youtube?.enabled !== false && branding.socialLinks?.youtube?.url && (
+                {branding.socialLinks?.youtube?.enabled !== false && sanitizeHref(branding.socialLinks?.youtube?.url) && (
                   <a
                     id="footer-social-youtube"
-                    href={branding.socialLinks.youtube.url}
+                    href={sanitizeHref(branding.socialLinks?.youtube?.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Subscribe to HOKI on YouTube"
@@ -496,12 +540,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
               </li>
               <li>
                 <a
-                  href="mailto:engineering@hoki-fiber.com"
+                  href={`mailto:${contactEmail}`}
                   className="hover:text-[#006e21] transition-colors cursor-pointer flex items-center gap-1.5 text-left text-xs text-[#00356a]/80"
                   title="Send email to HOKI Engineering"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#006e21]" />
-                  <span>engineering@hoki-fiber.com</span>
+                  <span>{contactEmail}</span>
                 </a>
               </li>
             </ul>

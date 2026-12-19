@@ -1,4 +1,5 @@
 import { useContent } from '../context/ContentContext';
+import { sanitizeHref } from '../lib/urlSafety';
 import React, { useState } from 'react';
 import { PageRoute } from '../types';
 import { useData } from '../context/DataContext';
@@ -167,7 +168,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onOpenConsultati
               <div className="mt-6 sm:mt-7 w-full rounded-2xl overflow-hidden shadow-bubble border border-[#e2e6eb] relative bg-black aspect-16/9 animate-in fade-in zoom-in-95 duration-200">
                 <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-auto">
                   <a
-                    href={channelUrl}
+                    href={sanitizeHref(channelUrl, 'https://www.youtube.com/@hokimetal')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 hover:bg-black text-white text-xs font-semibold backdrop-blur-md border border-white/20 shadow-lg transition-all"

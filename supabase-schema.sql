@@ -433,18 +433,31 @@ END $$;
 -- =========================================================================
 -- 9. SUPABASE STORAGE: 'media' BUCKET PROVISIONING & POLICIES
 -- =========================================================================
--- Automatically provision the public 'media' storage bucket for photos and CAD assets
+-- Automatically provision the public 'media' storage bucket for photos and PDF datasheets (SVG blocked to prevent XSS)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'media',
   'media',
   true,
-  52428800, -- 50MB per file
-  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/gif', 'application/pdf']::text[]
+  20971520, -- 20MB per file
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']::text[]
 )
 ON CONFLICT (id) DO UPDATE SET
   public = true,
-  file_size_limit = 52428800;
+  file_size_limit = 20971520,
+  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']::text[];
+
+-- Private dropbox bucket for customer CAD/PDF drawing attachments (admin-only read)
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES (
+  'client-drawings',
+  'client-drawings',
+  false,
+  15728640 -- 15MB per file
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = false,
+  file_size_limit = 15728640;
 
 -- Storage access is installed by supabase/admin-access.sql.
 

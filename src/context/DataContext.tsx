@@ -286,24 +286,24 @@ interface DataContextType {
   mediaItems: MediaItem[];
   consultationRequests: ConsultationRequest[];
   branding: SiteBranding;
-  updateBranding: (updated: Partial<SiteBranding>) => void;
-  resetBranding: () => void;
-  updateProject: (id: string, updated: Partial<ProjectCaseStudy>) => void;
-  addProject: (newProject: ProjectCaseStudy) => void;
-  deleteProject: (id: string) => void;
-  updateArticle: (id: string, updated: Partial<JournalArticle>) => void;
-  addArticle: (newArticle: JournalArticle) => void;
-  deleteArticle: (id: string) => void;
+  updateBranding: (updated: Partial<SiteBranding>) => Promise<boolean>;
+  resetBranding: () => Promise<boolean>;
+  updateProject: (id: string, updated: Partial<ProjectCaseStudy>) => Promise<boolean>;
+  addProject: (newProject: ProjectCaseStudy) => Promise<boolean>;
+  deleteProject: (id: string) => Promise<boolean>;
+  updateArticle: (id: string, updated: Partial<JournalArticle>) => Promise<boolean>;
+  addArticle: (newArticle: JournalArticle) => Promise<boolean>;
+  deleteArticle: (id: string) => Promise<boolean>;
   uploadImageFile: (file: File, category?: MediaItem['category']) => Promise<MediaItem>;
-  addMediaItem: (item: MediaItem) => void;
-  updateMediaItem: (id: string, updated: Partial<MediaItem>) => void;
-  replaceMediaItem: (id: string, newUrl: string, newName?: string) => void;
-  deleteMediaItem: (id: string) => void;
-  addConsultationRequest: (request: Omit<ConsultationRequest, 'id' | 'submittedAt'>) => ConsultationRequest;
-  updateConsultationStatus: (id: string, status: ConsultationRequest['status']) => void;
-  deleteConsultationRequest: (id: string) => void;
+  addMediaItem: (item: MediaItem) => Promise<boolean>;
+  updateMediaItem: (id: string, updated: Partial<MediaItem>) => Promise<boolean>;
+  replaceMediaItem: (id: string, newUrl: string, newName?: string) => Promise<boolean>;
+  deleteMediaItem: (id: string) => Promise<boolean>;
+  addConsultationRequest: (request: Omit<ConsultationRequest, 'id' | 'submittedAt'>) => Promise<{ ok: boolean; record?: ConsultationRequest; error?: string }>;
+  updateConsultationStatus: (id: string, status: ConsultationRequest['status']) => Promise<boolean>;
+  deleteConsultationRequest: (id: string) => Promise<boolean>;
   resetToDefaults: () => void;
-  toggleProjectHighlight: (id: string) => void;
+  toggleProjectHighlight: (id: string) => Promise<boolean>;
   exportBackupData: (type?: 'all' | 'projects' | 'knowledge') => any;
   importBackupData: (payload: any, mode?: 'merge' | 'replace') => { success: boolean; projectCount: number; articleCount: number; message: string };
   isAdminAuthenticated: boolean;
@@ -312,13 +312,13 @@ interface DataContextType {
 
   // EPC Partners (Main Page)
   epcPartners: StrategicPartner[];
-  updateEpcPartner: (id: string, updated: Partial<StrategicPartner>) => void;
-  addEpcPartner: (partner: Omit<StrategicPartner, 'id'>) => StrategicPartner;
-  deleteEpcPartner: (id: string) => void;
-  reorderEpcPartners: (partners: StrategicPartner[]) => void;
-  resetEpcPartners: () => void;
+  updateEpcPartner: (id: string, updated: Partial<StrategicPartner>) => Promise<boolean>;
+  addEpcPartner: (partner: Omit<StrategicPartner, 'id'>) => Promise<StrategicPartner | null>;
+  deleteEpcPartner: (id: string) => Promise<boolean>;
+  reorderEpcPartners: (partners: StrategicPartner[]) => Promise<boolean>;
+  resetEpcPartners: () => Promise<boolean>;
   epcSectionConfig: EpcSectionConfig;
-  updateEpcSectionConfig: (updated: Partial<EpcSectionConfig>) => void;
+  updateEpcSectionConfig: (updated: Partial<EpcSectionConfig>) => Promise<boolean>;
 
   // About Us Page (Information, Leadership, Advisory Board)
   aboutInfo: AboutPageInfo;
@@ -361,6 +361,7 @@ const DEFAULT_BRANDING: SiteBranding = {
   hotlineLabel: 'CALL NOW',
   hotlineSubtitle: 'Direct Engineering Support',
   hotlineEnabled: true,
+  contactEmail: 'engineering@hoki-fiber.com',
 
   // Social Media Channels
   socialLinks: {
@@ -578,32 +579,33 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const updateBranding = (updated: Partial<SiteBranding>) => {
-    setBranding((prev) => {
-      const next = { ...prev, ...updated };
-      try {
-        localStorage.setItem(BRANDING_STORAGE_KEY, JSON.stringify(next));
-      } catch (e) {
-        console.warn('Could not save branding to localStorage:', e);
-      }
-      // Broadcast to Supabase centralized cloud database
-      saveBrandingToSupabase(next).catch((err) => {
-        console.warn('Could not sync branding to Supabase:', err);
-      });
-      return next;
-    });
+  const updateBranding = async (updated: Partial<SiteBranding>): Promise<boolean> => {
+    const next = { ...branding, ...updated };
+    const saved = await saveBrandingToSupabase(next);
+    if (!saved) {
+      return false;
+    }
+    setBranding(next);
+    try {
+      localStorage.setItem(BRANDING_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {
+      console.warn('Could not save branding to localStorage:', e);
+    }
+    return true;
   };
 
-  const resetBranding = () => {
+  const resetBranding = async (): Promise<boolean> => {
+    const saved = await saveBrandingToSupabase(DEFAULT_BRANDING);
+    if (!saved) {
+      return false;
+    }
     setBranding(DEFAULT_BRANDING);
     try {
       localStorage.removeItem(BRANDING_STORAGE_KEY);
     } catch (e) {
       console.warn('Could not reset branding in localStorage:', e);
     }
-    saveBrandingToSupabase(DEFAULT_BRANDING).catch((err) => {
-      console.warn('Could not reset branding in Supabase:', err);
-    });
+    return true;
   };
 
   // EPC Partners State (Main Page)
@@ -709,57 +711,55 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [advisoryMembers]);
 
   // EPC Partners mutation handlers
-  const updateEpcPartner = (id: string, updated: Partial<StrategicPartner>) => {
-    setEpcPartners((prev) => {
-      const next = prev.map((p) => {
-        if (p.id === id) {
-          const subtitle = updated.subtitle !== undefined ? updated.subtitle : (updated.role !== undefined ? updated.role : p.subtitle);
-          return { ...p, ...updated, subtitle, role: subtitle };
-        }
-        return p;
-      });
-      saveEpcPartnersToSupabase(next).catch((err) => {
-        console.warn('Could not sync EPC partners to Supabase:', err);
-      });
-      return next;
+  const updateEpcPartner = async (id: string, updated: Partial<StrategicPartner>): Promise<boolean> => {
+    const next = epcPartners.map((p) => {
+      if (p.id === id) {
+        const subtitle = updated.subtitle !== undefined ? updated.subtitle : (updated.role !== undefined ? updated.role : p.subtitle);
+        return { ...p, ...updated, subtitle, role: subtitle };
+      }
+      return p;
     });
+    const saved = await saveEpcPartnersToSupabase(next);
+    if (!saved) return false;
+    setEpcPartners(next);
+    return true;
   };
 
-  const addEpcPartner = (partner: Omit<StrategicPartner, 'id'>): StrategicPartner => {
+  const addEpcPartner = async (partner: Omit<StrategicPartner, 'id'>): Promise<StrategicPartner | null> => {
     const newPartner: StrategicPartner = {
       ...partner,
       id: `epc-${Date.now()}`,
       subtitle: partner.subtitle || partner.role || 'Strategic EPC Partner',
       role: partner.subtitle || partner.role || 'Strategic EPC Partner'
     };
-    setEpcPartners((prev) => {
-      const next = [...prev, newPartner];
-      saveEpcPartnersToSupabase(next).catch((err) => {
-        console.warn('Could not sync EPC partners to Supabase:', err);
-      });
-      return next;
-    });
+    const next = [...epcPartners, newPartner];
+    const saved = await saveEpcPartnersToSupabase(next);
+    if (!saved) return null;
+    setEpcPartners(next);
     return newPartner;
   };
 
-  const deleteEpcPartner = (id: string) => {
-    setEpcPartners((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      saveEpcPartnersToSupabase(next).catch((err) => {
-        console.warn('Could not sync EPC partners to Supabase:', err);
-      });
-      return next;
-    });
+  const deleteEpcPartner = async (id: string): Promise<boolean> => {
+    const next = epcPartners.filter((p) => p.id !== id);
+    const saved = await saveEpcPartnersToSupabase(next);
+    if (!saved) return false;
+    setEpcPartners(next);
+    return true;
   };
 
-  const reorderEpcPartners = (reordered: StrategicPartner[]) => {
+  const reorderEpcPartners = async (reordered: StrategicPartner[]): Promise<boolean> => {
+    const saved = await saveEpcPartnersToSupabase(reordered);
+    if (!saved) return false;
     setEpcPartners(reordered);
-    saveEpcPartnersToSupabase(reordered).catch((err) => {
-      console.warn('Could not sync EPC partners to Supabase:', err);
-    });
+    return true;
   };
 
-  const resetEpcPartners = () => {
+  const resetEpcPartners = async (): Promise<boolean> => {
+    const [savedPartners, savedConfig] = await Promise.all([
+      saveEpcPartnersToSupabase(INITIAL_STRATEGIC_PARTNERS),
+      saveEpcConfigToSupabase(INITIAL_EPC_CONFIG)
+    ]);
+    if (!savedPartners || !savedConfig) return false;
     setEpcPartners(INITIAL_STRATEGIC_PARTNERS);
     setEpcSectionConfig(INITIAL_EPC_CONFIG);
     try {
@@ -768,19 +768,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.warn('Could not reset epcPartners in localStorage:', e);
     }
-    saveEpcPartnersToSupabase(INITIAL_STRATEGIC_PARTNERS).catch((err) => {
-      console.warn('Could not reset EPC partners in Supabase:', err);
-    });
+    return true;
   };
 
-  const updateEpcSectionConfig = (updated: Partial<EpcSectionConfig>) => {
-    setEpcSectionConfig((prev) => {
-      const next = { ...prev, ...updated };
-      saveEpcConfigToSupabase(next).catch((err) => {
-        console.warn('Could not sync EPC config to Supabase:', err);
-      });
-      return next;
-    });
+  const updateEpcSectionConfig = async (updated: Partial<EpcSectionConfig>): Promise<boolean> => {
+    const next = { ...epcSectionConfig, ...updated };
+    const saved = await saveEpcConfigToSupabase(next);
+    if (!saved) return false;
+    setEpcSectionConfig(next);
+    return true;
   };
 
   // About Us Information mutation handlers
@@ -902,274 +898,196 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [consultationRequests]);
 
-  const updateProject = (id: string, updated: Partial<ProjectCaseStudy>) => {
-    setProjects((prev) => {
-      const next = prev.map((p) => {
-        if (p.id === id) {
-          const updatedProj = { ...p, ...updated };
-          saveProjectToSupabase(updatedProj).catch((err) => {
-            console.warn('Could not sync project update to Supabase:', err);
-          });
-          return updatedProj;
-        }
-        return p;
-      });
-      return next;
-    });
+  const updateProject = async (id: string, updated: Partial<ProjectCaseStudy>): Promise<boolean> => {
+    const existing = projects.find((p) => p.id === id);
+    if (!existing) return false;
+    const updatedProj = { ...existing, ...updated };
+    const saved = await saveProjectToSupabase(updatedProj);
+    if (!saved) return false;
+    setProjects((prev) => prev.map((p) => (p.id === id ? updatedProj : p)));
+    return true;
   };
 
-  const addProject = (newProject: ProjectCaseStudy) => {
+  const addProject = async (newProject: ProjectCaseStudy): Promise<boolean> => {
+    const saved = await saveProjectToSupabase(newProject);
+    if (!saved) return false;
     setProjects((prev) => [newProject, ...prev]);
-    saveProjectToSupabase(newProject).catch((err) => {
-      console.warn('Could not sync new project to Supabase:', err);
-    });
+    return true;
   };
 
-  const deleteProject = (id: string) => {
+  const deleteProject = async (id: string): Promise<boolean> => {
+    const saved = await deleteProjectFromSupabase(id);
+    if (!saved) return false;
     setProjects((prev) => prev.filter((p) => p.id !== id));
-    deleteProjectFromSupabase(id).catch((err) => {
-      console.warn('Could not delete project from Supabase:', err);
-    });
+    return true;
   };
 
-  const updateArticle = (id: string, updated: Partial<JournalArticle>) => {
-    setArticles((prev) =>
-      prev.map((a) => {
-        if (a.id === id) {
-          const updatedArt = { ...a, ...updated };
-          saveArticleToSupabase(updatedArt).catch((err) => {
-            console.warn('Could not sync article update to Supabase:', err);
-          });
-          return updatedArt;
-        }
-        return a;
-      })
-    );
+  const updateArticle = async (id: string, updated: Partial<JournalArticle>): Promise<boolean> => {
+    const existing = articles.find((a) => a.id === id);
+    if (!existing) return false;
+    const updatedArt = { ...existing, ...updated };
+    const saved = await saveArticleToSupabase(updatedArt);
+    if (!saved) return false;
+    setArticles((prev) => prev.map((a) => (a.id === id ? updatedArt : a)));
+    return true;
   };
 
-  const addArticle = (newArticle: JournalArticle) => {
+  const addArticle = async (newArticle: JournalArticle): Promise<boolean> => {
+    const saved = await saveArticleToSupabase(newArticle);
+    if (!saved) return false;
     setArticles((prev) => [newArticle, ...prev]);
-    saveArticleToSupabase(newArticle).catch((err) => {
-      console.warn('Could not sync new article to Supabase:', err);
-    });
+    return true;
   };
 
-  const deleteArticle = (id: string) => {
+  const deleteArticle = async (id: string): Promise<boolean> => {
+    const saved = await deleteArticleFromSupabase(id);
+    if (!saved) return false;
     setArticles((prev) => prev.filter((a) => a.id !== id));
-    deleteArticleFromSupabase(id).catch((err) => {
-      console.warn('Could not delete article from Supabase:', err);
-    });
+    return true;
   };
 
   const uploadImageFile = async (file: File, category: MediaItem['category'] = 'general'): Promise<MediaItem> => {
-    // 1. Attempt direct upload to Supabase Storage 'media' bucket
-    try {
-      const storageResult = await uploadFileToSupabaseStorage(file, 'media', category);
-      if (storageResult && storageResult.publicUrl) {
-        const newMedia: MediaItem = {
-          id: `storage-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          name: storageResult.name || file.name.replace(/\.[^/.]+$/, ''),
-          url: storageResult.publicUrl,
-          size: storageResult.size,
-          dimensions: 'Supabase Storage',
-          uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          category
-        };
-
-        setMediaItems((prev) => [newMedia, ...prev]);
-        saveMediaItemToSupabase(newMedia).catch((err) => {
-          console.warn('Could not save uploaded media item metadata to Supabase:', err);
-        });
-        return newMedia;
-      }
-    } catch (storageErr) {
-      console.warn('Supabase storage upload attempt encountered error, trying optimized compression:', storageErr);
+    const ext = (file.name.split('.').pop() || '').toLowerCase().trim();
+    if (ext === 'svg' || (file.type || '').toLowerCase() === 'image/svg+xml') {
+      throw new Error('Không hỗ trợ tải lên file SVG vì lý do bảo mật. Vui lòng chọn JPG, PNG, WebP hoặc GIF.');
     }
 
-    // 2. Fallback: Compress and optimize image data URL
-    try {
-      const optimized = await compressAndOptimizeImage(file);
-      const newMedia: MediaItem = {
-        id: `upload-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        name: optimized.name || file.name.replace(/\.[^/.]+$/, ''),
-        url: optimized.dataUrl,
-        size: optimized.size,
-        dimensions: optimized.dimensions,
-        uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        category
-      };
-
-      setMediaItems((prev) => [newMedia, ...prev]);
-      saveMediaItemToSupabase(newMedia).catch((err) => {
-        console.warn('Could not save uploaded media item to Supabase:', err);
-      });
-      return newMedia;
-    } catch (err) {
-      console.error('Failed to compress and upload image:', err);
-      // Fallback
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result as string;
-          const sizeInKb = Math.round(file.size / 1024);
-          const newMedia: MediaItem = {
-            id: `upload-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-            name: file.name.replace(/\.[^/.]+$/, ''),
-            url: dataUrl,
-            size: `${sizeInKb} KB`,
-            dimensions: 'User Upload',
-            uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            category
-          };
-          setMediaItems((prev) => [newMedia, ...prev]);
-          saveMediaItemToSupabase(newMedia).catch((saveErr) => {
-            console.warn('Could not save uploaded media fallback to Supabase:', saveErr);
-          });
-          resolve(newMedia);
-        };
-        reader.onerror = (e) => reject(e);
-        reader.readAsDataURL(file);
-      });
+    const storageResult = await uploadFileToSupabaseStorage(file, 'media', category);
+    if (!storageResult || !storageResult.publicUrl) {
+      throw new Error('Tải ảnh lên Supabase Storage thất bại. Vui lòng kiểm tra phiên đăng nhập Admin và quyền bucket "media".');
     }
+
+    const newMedia: MediaItem = {
+      id: `storage-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      name: storageResult.name || file.name.replace(/\.[^/.]+$/, ''),
+      url: storageResult.publicUrl,
+      size: storageResult.size,
+      dimensions: 'Supabase Storage',
+      uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      category
+    };
+
+    const metaSaved = await saveMediaItemToSupabase(newMedia);
+    if (!metaSaved) {
+      throw new Error('Ảnh đã tải lên Storage nhưng chưa lưu được metadata vào database. Vui lòng kiểm tra quyền Admin và thử lại.');
+    }
+
+    setMediaItems((prev) => [newMedia, ...prev]);
+    return newMedia;
   };
 
-  const addMediaItem = (item: MediaItem) => {
+  const addMediaItem = async (item: MediaItem): Promise<boolean> => {
+    const saved = await saveMediaItemToSupabase(item);
+    if (!saved) return false;
     setMediaItems((prev) => [item, ...prev]);
-    saveMediaItemToSupabase(item).catch((err) => {
-      console.warn('Could not save media item to Supabase:', err);
-    });
+    return true;
   };
 
-  const updateMediaItem = (id: string, updated: Partial<MediaItem>) => {
-    setMediaItems((prev) =>
-      prev.map((m) => {
-        if (m.id === id) {
-          const next = { ...m, ...updated };
-          saveMediaItemToSupabase(next).catch((err) => {
-            console.warn('Could not update media item in Supabase:', err);
-          });
-          return next;
-        }
-        return m;
-      })
-    );
+  const updateMediaItem = async (id: string, updated: Partial<MediaItem>): Promise<boolean> => {
+    const existing = mediaItems.find((m) => m.id === id);
+    if (!existing) return false;
+    const next = { ...existing, ...updated };
+    const saved = await saveMediaItemToSupabase(next);
+    if (!saved) return false;
+    setMediaItems((prev) => prev.map((m) => (m.id === id ? next : m)));
+    return true;
   };
 
-  const replaceMediaItem = (id: string, newUrl: string, newName?: string) => {
-    let oldUrl = '';
-    setMediaItems((prev) =>
-      prev.map((m) => {
-        if (m.id === id) {
-          oldUrl = m.url;
-          const next = {
-            ...m,
-            url: newUrl,
-            name: newName || m.name,
-            uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-          };
-          saveMediaItemToSupabase(next).catch((err) => {
-            console.warn('Could not sync replaced media item to Supabase:', err);
-          });
-          return next;
-        }
-        return m;
-      })
-    );
+  const replaceMediaItem = async (id: string, newUrl: string, newName?: string): Promise<boolean> => {
+    const existing = mediaItems.find((m) => m.id === id);
+    if (!existing) return false;
+    const oldUrl = existing.url;
+    const nextMedia: MediaItem = {
+      ...existing,
+      url: newUrl,
+      name: newName || existing.name,
+      uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    };
+    const savedMedia = await saveMediaItemToSupabase(nextMedia);
+    if (!savedMedia) return false;
+    setMediaItems((prev) => prev.map((m) => (m.id === id ? nextMedia : m)));
 
     if (oldUrl) {
-      // Automatically update any projects referencing the old URL
-      setProjects((prev) =>
-        prev.map((p) => {
-          let updatedProj = { ...p };
-          let changed = false;
-          if (p.image === oldUrl) {
-            updatedProj.image = newUrl;
-            changed = true;
-          }
-          if (p.gallery && p.gallery.length > 0) {
-            const updatedGallery = p.gallery.map((g) => {
-              if (g.url === oldUrl) {
-                changed = true;
-                return { ...g, url: newUrl };
-              }
-              return g;
-            });
-            if (changed) {
-              updatedProj.gallery = updatedGallery;
-            }
-          }
-          return changed ? updatedProj : p;
-        })
-      );
+      const updatedProjects: ProjectCaseStudy[] = [];
+      const nextProjects = projects.map((p) => {
+        const nextGallery = p.gallery?.map((g) => (g.url === oldUrl ? { ...g, url: newUrl } : g));
+        const galleryChanged = nextGallery ? nextGallery.some((g, i) => g.url !== p.gallery![i].url) : false;
+        const coverChanged = p.image === oldUrl;
+        if (!coverChanged && !galleryChanged) return p;
+        const updatedProj = { ...p, image: coverChanged ? newUrl : p.image, gallery: nextGallery ?? p.gallery };
+        updatedProjects.push(updatedProj);
+        return updatedProj;
+      });
+      if (updatedProjects.length > 0) {
+        const projResults = await Promise.all(updatedProjects.map((p) => saveProjectToSupabase(p)));
+        if (projResults.every(Boolean)) {
+          setProjects(nextProjects);
+        }
+      }
 
-      // Automatically update any articles referencing the old URL
-      setArticles((prev) =>
-        prev.map((a) => {
-          let updatedArt = { ...a };
-          let changed = false;
-          if (a.image === oldUrl) {
-            updatedArt.image = newUrl;
-            changed = true;
-          }
-          if (a.gallery && a.gallery.length > 0) {
-            const updatedGallery = a.gallery.map((g) => {
-              if (g.url === oldUrl) {
-                changed = true;
-                return { ...g, url: newUrl };
-              }
-              return g;
-            });
-            if (changed) {
-              updatedArt.gallery = updatedGallery;
-            }
-          }
-          return changed ? updatedArt : a;
-        })
-      );
+      const updatedArticles: JournalArticle[] = [];
+      const nextArticles = articles.map((a) => {
+        const nextGallery = a.gallery?.map((g) => (g.url === oldUrl ? { ...g, url: newUrl } : g));
+        const galleryChanged = nextGallery ? nextGallery.some((g, i) => g.url !== a.gallery![i].url) : false;
+        const coverChanged = a.image === oldUrl;
+        if (!coverChanged && !galleryChanged) return a;
+        const updatedArt = { ...a, image: coverChanged ? newUrl : a.image, gallery: nextGallery ?? a.gallery };
+        updatedArticles.push(updatedArt);
+        return updatedArt;
+      });
+      if (updatedArticles.length > 0) {
+        const artResults = await Promise.all(updatedArticles.map((a) => saveArticleToSupabase(a)));
+        if (artResults.every(Boolean)) {
+          setArticles(nextArticles);
+        }
+      }
     }
+    return true;
   };
 
-  const deleteMediaItem = (id: string) => {
+  const deleteMediaItem = async (id: string): Promise<boolean> => {
+    const saved = await deleteMediaItemFromSupabase(id);
+    if (!saved) return false;
     setMediaItems((prev) => prev.filter((m) => m.id !== id));
-    deleteMediaItemFromSupabase(id).catch((err) => {
-      console.warn('Could not delete media item from Supabase:', err);
-    });
+    return true;
   };
 
-  const addConsultationRequest = (request: Omit<ConsultationRequest, 'id' | 'submittedAt'>): ConsultationRequest => {
+  const addConsultationRequest = async (
+    request: Omit<ConsultationRequest, 'id' | 'submittedAt'>
+  ): Promise<{ ok: boolean; record?: ConsultationRequest; error?: string }> => {
     const newRecord: ConsultationRequest = {
       ...request,
       id: `req-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       submittedAt: new Date().toISOString()
     };
-    setConsultationRequests((prev) => [newRecord, ...prev]);
-    saveConsultationToSupabase(newRecord, true).catch((err) => {
-      console.warn('Could not sync consultation request to Supabase:', err);
-    });
-    return newRecord;
+    const saved = await saveConsultationToSupabase(newRecord, true);
+    if (!saved) {
+      return {
+        ok: false,
+        error: 'Unable to submit your request right now. Please try again in a moment or contact our hotline directly.'
+      };
+    }
+    if (isAdminAuthenticated) {
+      setConsultationRequests((prev) => [newRecord, ...prev]);
+    }
+    return { ok: true, record: newRecord };
   };
 
-  const updateConsultationStatus = (id: string, status: ConsultationRequest['status']) => {
-    setConsultationRequests((prev) => {
-      const next = prev.map((c) => {
-        if (c.id === id) {
-          const updated = { ...c, status };
-          saveConsultationToSupabase(updated).catch((err) => {
-            console.warn('Could not update consultation status in Supabase:', err);
-          });
-          return updated;
-        }
-        return c;
-      });
-      return next;
-    });
+  const updateConsultationStatus = async (id: string, status: ConsultationRequest['status']): Promise<boolean> => {
+    const existing = consultationRequests.find((c) => c.id === id);
+    if (!existing) return false;
+    const updated = { ...existing, status };
+    const saved = await saveConsultationToSupabase(updated);
+    if (!saved) return false;
+    setConsultationRequests((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    return true;
   };
 
-  const deleteConsultationRequest = (id: string) => {
+  const deleteConsultationRequest = async (id: string): Promise<boolean> => {
+    const saved = await deleteConsultationFromSupabase(id);
+    if (!saved) return false;
     setConsultationRequests((prev) => prev.filter((c) => c.id !== id));
-    deleteConsultationFromSupabase(id).catch((err) => {
-      console.warn('Could not delete consultation from Supabase:', err);
-    });
+    return true;
   };
 
   const { isAdminAuthenticated, loginAdmin, logoutAdmin } = useAdminAuth();
@@ -1184,10 +1102,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [isAdminAuthenticated]);
 
   const resetToDefaults = () => {
+    // Local cache preview reset only — does not delete cloud Supabase records
     setProjects(PROJECT_CASES);
     setArticles(JOURNAL_ARTICLES);
     setMediaItems(INITIAL_MEDIA_ITEMS);
-    setConsultationRequests(INITIAL_CONSULTATIONS);
     setBranding(DEFAULT_BRANDING);
     setEpcPartners(INITIAL_STRATEGIC_PARTNERS);
     setEpcSectionConfig(INITIAL_EPC_CONFIG);
@@ -1210,16 +1128,20 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const toggleProjectHighlight = (id: string) => {
-    setProjects((prev) => {
-      const updated = prev.map((p) => (p.id === id ? { ...p, isHighlight: !p.isHighlight } : p));
-      try {
-        localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.warn('Could not save highlighted project to localStorage:', e);
-      }
-      return updated;
-    });
+  const toggleProjectHighlight = async (id: string): Promise<boolean> => {
+    const existing = projects.find((p) => p.id === id);
+    if (!existing) return false;
+    const updatedProj = { ...existing, isHighlight: !existing.isHighlight };
+    const saved = await saveProjectToSupabase(updatedProj);
+    if (!saved) return false;
+    const updated = projects.map((p) => (p.id === id ? updatedProj : p));
+    setProjects(updated);
+    try {
+      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.warn('Could not save highlighted project to localStorage:', e);
+    }
+    return true;
   };
 
   const exportBackupData = (type: 'all' | 'projects' | 'knowledge' = 'all') => {

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
+import { uploadClientDrawingToSupabase } from '../lib/supabaseSync';
+import { checkFormGuard, recordFormSubmit } from '../lib/formGuard';
 import {
   Calculator,
   ShieldCheck,
@@ -7,6 +9,7 @@ import {
   Package,
   FileCheck,
   CheckCircle2,
+  AlertCircle,
   Phone,
   Mail,
   MapPin,
@@ -23,7 +26,15 @@ import {
 import { GLOBAL_OFFICES } from '../data/mockData';
 
 export const ContactPage: React.FC = () => {
-  const { addConsultationRequest } = useData();
+  const { addConsultationRequest, branding } = useData();
+
+  // Synced Engineering Contact Desk from Admin Branding
+  const CONTACT_PHONE = branding.hotlinePhone || '0916 576 156';
+  const CONTACT_PHONE_HREF = `tel:${CONTACT_PHONE.replace(/[^0-9+]/g, '')}`;
+  const CONTACT_EMAIL = branding.contactEmail || 'engineering@hoki-fiber.com';
+
+  // Shared honeypot for anti-spam
+  const [honeypot, setHoneypot] = useState('');
 
   // RFQ Calculator State
   const [rfqArea, setRfqArea] = useState<number>(15000);
@@ -33,6 +44,8 @@ export const ContactPage: React.FC = () => {
   const [rfqName, setRfqName] = useState('');
   const [rfqEmail, setRfqEmail] = useState('');
   const [rfqSubmitted, setRfqSubmitted] = useState(false);
+  const [rfqSubmitting, setRfqSubmitting] = useState(false);
+  const [rfqError, setRfqError] = useState<string | null>(null);
 
   // Sample Kit Request State
   const [sampleSeries, setSampleSeries] = useState('HF-8060 Series (L=60mm)');
@@ -41,133 +54,228 @@ export const ContactPage: React.FC = () => {
   const [sampleEmail, setSampleEmail] = useState('');
   const [samplePhone, setSamplePhone] = useState('');
   const [sampleRequested, setSampleRequested] = useState(false);
+  const [sampleSubmitting, setSampleSubmitting] = useState(false);
+  const [sampleError, setSampleError] = useState<string | null>(null);
 
   // Drawing Review State
   const [drawingSubmitted, setDrawingSubmitted] = useState(false);
+  const [drawingSubmitting, setDrawingSubmitting] = useState(false);
+  const [drawingError, setDrawingError] = useState<string | null>(null);
+  const [drawingFile, setDrawingFile] = useState<File | null>(null);
   const [drawingFileName, setDrawingFileName] = useState('');
   const [drawingName, setDrawingName] = useState('');
   const [drawingFirm, setDrawingFirm] = useState('');
   const [drawingEmail, setDrawingEmail] = useState('');
   const [drawingPhone, setDrawingPhone] = useState('');
 
-  // Partner Verification State
+  // Batch / MTC Verification Request State (sends real request to QA Desk)
   const [batchCode, setBatchCode] = useState('');
+  const [batchEmail, setBatchEmail] = useState('');
+  const [batchSubmitting, setBatchSubmitting] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
   const [verificationResult, setVerificationResult] = useState<{
-    status: 'idle' | 'verified' | 'not_found';
+    status: 'idle' | 'submitted';
     code?: string;
-    plant?: string;
-    date?: string;
-    standard?: string;
   }>({ status: 'idle' });
 
   // Partner Application State
   const [partnerAppSubmitted, setPartnerAppSubmitted] = useState(false);
+  const [partnerSubmitting, setPartnerSubmitting] = useState(false);
+  const [partnerError, setPartnerError] = useState<string | null>(null);
   const [partnerCompany, setPartnerCompany] = useState('');
   const [partnerCountry, setPartnerCountry] = useState('');
   const [partnerOfficer, setPartnerOfficer] = useState('');
   const [partnerEmail, setPartnerEmail] = useState('');
   const [partnerNotes, setPartnerNotes] = useState('');
 
-  // Engineering Contact Desk
-  const CONTACT_EMAIL = 'engineering@hoki-fiber.com';
-
   // Calculations for RFQ
   const estimatedTonnage = Math.round((rfqArea * 0.18 * 28) / 1000); // 180mm slab @ 28 kg/m³
   const estimatedLeadDays = rfqArea > 30000 ? 10 : 5;
 
-  const handleRfqSubmit = (e: React.FormEvent) => {
+  const handleRfqSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (rfqSubmitting) return;
+    setRfqError(null);
 
-    // Persist directly into Admin Consultation Store
-    addConsultationRequest({
-      name: rfqName || 'Commercial Specifier',
-      firm: 'Commercial Contractor / EPC',
-      email: rfqEmail || 'commercial@contractor.com',
-      projectType: `RFQ Quotation: ${rfqType} (${rfqSeries})`,
-      slabArea: `${rfqArea.toLocaleString()} m²`,
-      status: 'new',
-      notes: `RFQ Inquiry: Slab Area ${rfqArea.toLocaleString()} m², Concrete Grade ${rfqGrade}, Target Fiber ${rfqSeries}, Calculated Volume ${estimatedTonnage} MT, Estimated Lead Time ~${estimatedLeadDays} Days.`
-    });
+    const guard = checkFormGuard('contact_rfq', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) { setRfqSubmitted(true); return; }
+      setRfqError(guard.message || 'Please wait before submitting again.');
+      return;
+    }
 
-    setRfqSubmitted(true);
+    setRfqSubmitting(true);
+    try {
+      const result = await addConsultationRequest({
+        name: rfqName.trim(),
+        firm: 'Commercial Contractor / EPC',
+        email: rfqEmail.trim(),
+        projectType: `RFQ Quotation: ${rfqType} (${rfqSeries})`,
+        slabArea: `${rfqArea.toLocaleString()} m²`,
+        status: 'new',
+        notes: `RFQ Inquiry: Slab Area ${rfqArea.toLocaleString()} m², Concrete Grade ${rfqGrade}, Target Fiber ${rfqSeries}, Calculated Volume ${estimatedTonnage} MT, Estimated Lead Time ~${estimatedLeadDays} Days.`
+      });
+      if (!result.ok) {
+        setRfqError(result.error || `Unable to submit your RFQ. Please call ${CONTACT_PHONE} or email ${CONTACT_EMAIL}.`);
+        return;
+      }
+      recordFormSubmit('contact_rfq');
+      setRfqSubmitted(true);
+    } finally {
+      setRfqSubmitting(false);
+    }
   };
 
-  const handleSampleSubmit = (e: React.FormEvent) => {
+  const handleSampleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sampleSubmitting) return;
+    setSampleError(null);
 
-    // Persist directly into Admin Consultation Store
-    addConsultationRequest({
-      name: sampleRecipient || 'Jobsite Materials Engineer',
-      firm: 'Jobsite Sample Box Order',
-      email: sampleEmail || 'dispatch-required@jobsite.com',
-      phone: samplePhone || undefined,
-      projectType: `Trial Sample Kit: ${sampleSeries}`,
-      status: 'new',
-      notes: `Free Jobsite Sample Kit Order: Recipient: ${sampleRecipient}, Delivery Address: ${sampleAddress}, Target Fiber Series: ${sampleSeries}, Email: ${sampleEmail || 'N/A'}, Phone: ${samplePhone || 'N/A'}.`
-    });
+    const guard = checkFormGuard('contact_sample', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) { setSampleRequested(true); return; }
+      setSampleError(guard.message || 'Please wait before submitting again.');
+      return;
+    }
 
-    setSampleRequested(true);
+    setSampleSubmitting(true);
+    try {
+      const result = await addConsultationRequest({
+        name: sampleRecipient.trim(),
+        firm: 'Jobsite Sample Box Order',
+        email: sampleEmail.trim(),
+        phone: samplePhone.trim() || undefined,
+        projectType: `Trial Sample Kit: ${sampleSeries}`,
+        status: 'new',
+        notes: `Free Jobsite Sample Kit Order: Recipient: ${sampleRecipient}, Delivery Address: ${sampleAddress}, Target Fiber Series: ${sampleSeries}, Email: ${sampleEmail || 'N/A'}, Phone: ${samplePhone || 'N/A'}.`
+      });
+      if (!result.ok) {
+        setSampleError(result.error || `Unable to submit sample request. Please call ${CONTACT_PHONE} or email ${CONTACT_EMAIL}.`);
+        return;
+      }
+      recordFormSubmit('contact_sample');
+      setSampleRequested(true);
+    } finally {
+      setSampleSubmitting(false);
+    }
   };
 
-  const handleDrawingSubmit = (e: React.FormEvent) => {
+  const handleDrawingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fileName = drawingFileName || 'Structural-Slab-Plan.dwg';
-    setDrawingFileName(fileName);
+    if (drawingSubmitting) return;
+    setDrawingError(null);
 
-    // Persist directly into Admin Consultation Store
-    addConsultationRequest({
-      name: drawingName || 'Structural Specifier',
-      firm: drawingFirm || 'Engineering / Design Firm',
-      email: drawingEmail || 'engineer@designfirm.com',
-      phone: drawingPhone || undefined,
-      projectType: 'CAD Drawing Review & TR34 Dosing',
-      status: 'new',
-      notes: `CAD/BIM Drawing Review Request: Stamped Drawing "${fileName}". Specifier: ${drawingName || 'Engineer'}, Firm: ${drawingFirm || 'N/A'}, Email: ${drawingEmail || 'N/A'}. Target Standard: TR34 4th Edition / ACI 544.4R / fib Model Code 2020 yield-line calculation.`
-    });
+    const guard = checkFormGuard('contact_drawing', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) { setDrawingSubmitted(true); return; }
+      setDrawingError(guard.message || 'Please wait before submitting again.');
+      return;
+    }
 
-    setDrawingSubmitted(true);
+    setDrawingSubmitting(true);
+    try {
+      let attachmentPath: string | undefined;
+      let attachmentName: string | undefined;
+      let attachmentSize: string | undefined;
+
+      if (drawingFile) {
+        const uploaded = await uploadClientDrawingToSupabase(drawingFile);
+        attachmentPath = uploaded.path;
+        attachmentName = uploaded.fileName;
+        attachmentSize = uploaded.size;
+      }
+
+      const fileLabel = attachmentName || drawingFileName || 'No file attached';
+      const result = await addConsultationRequest({
+        name: drawingName.trim(),
+        firm: drawingFirm.trim(),
+        email: drawingEmail.trim(),
+        phone: drawingPhone.trim() || undefined,
+        projectType: 'CAD Drawing Review & TR34 Dosing',
+        status: 'new',
+        notes: `CAD/BIM Drawing Review Request: Drawing "${fileLabel}". Specifier: ${drawingName}, Firm: ${drawingFirm}, Email: ${drawingEmail}. Target Standard: TR34 4th Edition / ACI 544.4R / fib Model Code 2020 yield-line calculation.`,
+        attachmentPath,
+        attachmentName,
+        attachmentSize
+      });
+      if (!result.ok) {
+        setDrawingError(result.error || `Unable to submit drawing review request. Please email ${CONTACT_EMAIL}.`);
+        return;
+      }
+      recordFormSubmit('contact_drawing');
+      setDrawingSubmitted(true);
+    } catch (err) {
+      setDrawingError(err instanceof Error ? err.message : `Upload failed. Please email your drawing directly to ${CONTACT_EMAIL}.`);
+    } finally {
+      setDrawingSubmitting(false);
+    }
   };
 
-  const handlePartnerSubmit = (e: React.FormEvent) => {
+  const handlePartnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (partnerSubmitting) return;
+    setPartnerError(null);
 
-    // Persist directly into Admin Consultation Store
-    addConsultationRequest({
-      name: partnerOfficer || 'Regional Partner Applicant',
-      firm: `${partnerCompany} (${partnerCountry})`,
-      email: partnerEmail || 'partner@distributor.com',
-      projectType: 'Authorized Dealer / Partner Application',
-      status: 'new',
-      notes: `Authorized Partner & Distribution Application: Company: ${partnerCompany}, Territory: ${partnerCountry}, Contact Officer: ${partnerOfficer}, Email: ${partnerEmail}, Distribution Footprint / Notes: ${partnerNotes}.`
-    });
+    const guard = checkFormGuard('contact_partner', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) { setPartnerAppSubmitted(true); return; }
+      setPartnerError(guard.message || 'Please wait before submitting again.');
+      return;
+    }
 
-    setPartnerAppSubmitted(true);
+    setPartnerSubmitting(true);
+    try {
+      const result = await addConsultationRequest({
+        name: partnerOfficer.trim(),
+        firm: `${partnerCompany.trim()} (${partnerCountry.trim()})`,
+        email: partnerEmail.trim(),
+        projectType: 'Authorized Dealer / Partner Application',
+        status: 'new',
+        notes: `Authorized Partner & Distribution Application: Company: ${partnerCompany}, Territory: ${partnerCountry}, Contact Officer: ${partnerOfficer}, Email: ${partnerEmail}, Distribution Footprint / Notes: ${partnerNotes}.`
+      });
+      if (!result.ok) {
+        setPartnerError(result.error || `Unable to submit application. Please email ${CONTACT_EMAIL}.`);
+        return;
+      }
+      recordFormSubmit('contact_partner');
+      setPartnerAppSubmitted(true);
+    } finally {
+      setPartnerSubmitting(false);
+    }
   };
 
-  const handleVerifyBatch = (e: React.FormEvent) => {
+  const handleVerifyBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     const query = batchCode.trim().toUpperCase();
-    if (!query) return;
+    const requesterEmail = batchEmail.trim();
+    if (!query || !requesterEmail || batchSubmitting) return;
+    setBatchError(null);
 
-    if (
-      query.includes('HK') ||
-      query.includes('2024') ||
-      query.includes('VN') ||
-      query.includes('ALPHA') ||
-      query.includes('HOKI-DE-882') ||
-      query.includes('HOKI-US-411')
-    ) {
-      setVerificationResult({
-        status: 'verified',
-        code: query,
-        plant: 'Alpha Hub Automated Production Line 02, Vietnam',
-        date: 'Batch Tested: 2024-Q3 (100% Optical AOI Inspected)',
-        standard: 'ASTM A820 Type I / EN 14889-1 System 1 CE Certified'
+    const guard = checkFormGuard('contact_batch', honeypot);
+    if (!guard.allowed) {
+      if (guard.silentDrop) { setVerificationResult({ status: 'submitted', code: query }); return; }
+      setBatchError(guard.message || 'Please wait before submitting another verification request.');
+      return;
+    }
+
+    setBatchSubmitting(true);
+    try {
+      const result = await addConsultationRequest({
+        name: 'QA / MTC Verification Requester',
+        firm: `Batch Code: ${query}`,
+        email: requesterEmail,
+        projectType: 'Mill Test Certificate / Batch Verification',
+        status: 'new',
+        notes: `Requested manual authenticity verification for batch/license code "${query}". Please verify against production records and reply with the official MTC/CE declaration.`
       });
-    } else {
-      setVerificationResult({
-        status: 'not_found'
-      });
+      if (!result.ok) {
+        setBatchError(result.error || `Unable to send verification request. Please contact ${CONTACT_EMAIL}.`);
+        return;
+      }
+      recordFormSubmit('contact_batch');
+      setVerificationResult({ status: 'submitted', code: query });
+    } finally {
+      setBatchSubmitting(false);
     }
   };
 
@@ -196,23 +304,27 @@ export const ContactPage: React.FC = () => {
           {/* Priority Hotline Strip */}
           <div className="mt-8 flex flex-wrap justify-center gap-6 text-xs font-bold text-[#00356a]">
             <a
-              href="tel:+842838225888"
+              href={CONTACT_PHONE_HREF}
               className="px-5 py-2.5 rounded-full bg-white border border-[#e2e6eb] shadow-bubble-sm flex items-center gap-2 hover:bg-[#f8fafc]"
             >
               <Phone className="w-4 h-4 text-[#006e21]" />
-              <span>Hotline: +84 28 3822 5888</span>
+              <span>Hotline: {CONTACT_PHONE}</span>
             </a>
             <a
-              href="mailto:engineering@hoki-fiber.com"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="px-5 py-2.5 rounded-full bg-white border border-[#e2e6eb] shadow-bubble-sm flex items-center gap-2 hover:bg-[#f8fafc]"
             >
               <Mail className="w-4 h-4 text-[#006e21]" />
-              <span>Email: engineering@hoki-fiber.com</span>
+              <span>Email: {CONTACT_EMAIL}</span>
             </a>
             <div className="px-5 py-2.5 rounded-full bg-white border border-[#e2e6eb] shadow-bubble-sm flex items-center gap-2">
               <Clock className="w-4 h-4 text-[#006e21]" />
               <span>Response SLA: &lt; 4 Hours</span>
             </div>
+          </div>
+          {/* Shared honeypot for anti-spam */}
+          <div className="sr-only" aria-hidden="true">
+            <input type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
           </div>
         </div>
       </section>
@@ -236,9 +348,9 @@ export const ContactPage: React.FC = () => {
               {rfqSubmitted ? (
                 <div className="p-8 rounded-3xl bg-[#006e21]/10 border border-[#006e21]/30 text-center">
                   <CheckCircle2 className="w-12 h-12 text-[#006e21] mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-[#00356a]">RFQ Registered in Admin Panel Queue</h3>
+                  <h3 className="text-lg font-bold text-[#00356a]">RFQ Request Received</h3>
                   <p className="text-xs text-[#00356a]/75 mt-2 max-w-lg mx-auto leading-relaxed">
-                    Your request has been successfully recorded in the <span className="font-bold text-[#006e21]">Recent Structural Consultation Inquiries</span> desk. Our estimating engineers will review your project parameters and contact <span className="font-semibold text-[#00356a]">{rfqEmail || 'your email'}</span> within 4 business hours.
+                    Your quotation request has been received by the HOKI Engineering Desk. Our estimating engineers will review your project parameters and contact <span className="font-semibold text-[#00356a]">{rfqEmail || 'your email'}</span> within 4 business hours.
                   </p>
                   <div className="mt-4 p-3.5 rounded-2xl bg-white border border-[#e2e6eb] max-w-md mx-auto text-xs text-[#00356a] text-left space-y-1">
                     <div className="flex justify-between">
@@ -362,12 +474,20 @@ export const ContactPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {rfqError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>{rfqError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full mt-2 py-3.5 rounded-full bg-[#006e21] hover:bg-[#005a1b] text-white text-xs font-bold uppercase tracking-wider shadow-bubble-sm hover:shadow-bubble transition-all cursor-pointer flex items-center justify-center gap-2"
+                    disabled={rfqSubmitting}
+                    className="w-full mt-2 py-3.5 rounded-full bg-[#006e21] hover:bg-[#005a1b] text-white text-xs font-bold uppercase tracking-wider shadow-bubble-sm hover:shadow-bubble transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Submit Request for Quotation (RFQ)</span>
+                    <span>{rfqSubmitting ? 'Submitting…' : 'Submit Request for Quotation (RFQ)'}</span>
                   </button>
                 </form>
               )}
@@ -438,9 +558,9 @@ export const ContactPage: React.FC = () => {
               {sampleRequested ? (
                 <div className="p-6 rounded-2xl bg-[#006e21]/10 border border-[#006e21]/20 text-center">
                   <CheckCircle2 className="w-8 h-8 text-[#006e21] mx-auto mb-2" />
-                  <p className="text-xs font-bold text-[#00356a]">Sample Request Queued in Admin Panel</p>
+                  <p className="text-xs font-bold text-[#00356a]">Sample Request Received</p>
                   <p className="text-[11px] text-[#00356a]/75 mt-1 leading-relaxed">
-                    Your trial kit order for <span className="font-semibold text-[#00356a]">{sampleRecipient || 'your project'}</span> has been recorded in the <span className="font-bold text-[#006e21]">Recent Structural Consultation Inquiries</span> queue. Our materials lab will dispatch the <span className="font-semibold text-[#00356a]">{sampleSeries}</span> kit to {sampleAddress}.
+                    Your trial kit order for <span className="font-semibold text-[#00356a]">{sampleRecipient || 'your project'}</span> has been received by our team. Our materials lab will confirm dispatch of the <span className="font-semibold text-[#00356a]">{sampleSeries}</span> kit to {sampleAddress}.
                   </p>
                   <button
                     onClick={() => {
@@ -531,11 +651,19 @@ export const ContactPage: React.FC = () => {
                     />
                   </div>
 
+                  {sampleError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>{sampleError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full mt-2 py-3 rounded-full bg-[#00356a] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#002244] transition-all cursor-pointer shadow-bubble-sm"
+                    disabled={sampleSubmitting}
+                    className="w-full mt-2 py-3 rounded-full bg-[#00356a] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#002244] transition-all cursor-pointer shadow-bubble-sm disabled:opacity-60"
                   >
-                    Request Sample Box Delivery
+                    {sampleSubmitting ? 'Submitting…' : 'Request Sample Box Delivery'}
                   </button>
                 </form>
               )}
@@ -566,13 +694,14 @@ export const ContactPage: React.FC = () => {
               {drawingSubmitted ? (
                 <div className="p-6 rounded-2xl bg-[#006e21]/10 border border-[#006e21]/20 text-center">
                   <CheckCircle2 className="w-8 h-8 text-[#006e21] mx-auto mb-2" />
-                  <p className="text-xs font-bold text-[#00356a]">Drawing Review Queued in Admin Panel</p>
+                  <p className="text-xs font-bold text-[#00356a]">Drawing Review Request Received</p>
                   <p className="text-[11px] text-[#00356a]/75 mt-1 leading-relaxed">
-                    Plan <span className="font-semibold text-[#00356a]">"{drawingFileName}"</span> from <span className="font-semibold text-[#00356a]">{drawingName || 'Engineer'}</span> has been registered in the <span className="font-bold text-[#006e21]">Recent Structural Consultation Inquiries</span> queue. A senior structural consultant will review the calculations.
+                    Your request {drawingFileName ? <>with <span className="font-semibold text-[#00356a]">"{drawingFileName}"</span> </> : ''}from <span className="font-semibold text-[#00356a]">{drawingName || 'Engineer'}</span> has been received by the HOKI Engineering Desk. A senior structural consultant will review the calculations and contact you shortly.
                   </p>
                   <button
                     onClick={() => {
                       setDrawingSubmitted(false);
+                      setDrawingFile(null);
                       setDrawingFileName('');
                       setDrawingName('');
                       setDrawingFirm('');
@@ -652,25 +781,44 @@ export const ContactPage: React.FC = () => {
                       {drawingFileName ? drawingFileName : 'Click to select or drag & drop DWG / PDF'}
                     </span>
                     <span className="text-[10px] text-[#00356a]/50 block mt-0.5">
-                      Max file size: 50 MB (DWG, RVT, PDF, IFC)
+                      Max file size: 15 MB (PDF, DWG, DXF, RVT, IFC, JPG, PNG)
                     </span>
                     <input
                       type="file"
+                      accept=".pdf,.dwg,.dxf,.rvt,.ifc,.png,.jpg,.jpeg"
                       onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setDrawingFileName(e.target.files[0].name);
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          if (file.size > 15 * 1024 * 1024) {
+                            setDrawingError('Selected file exceeds the 15 MB limit.');
+                            e.target.value = '';
+                            setDrawingFile(null);
+                            setDrawingFileName('');
+                            return;
+                          }
+                          setDrawingError(null);
+                          setDrawingFile(file);
+                          setDrawingFileName(file.name);
                         }
                       }}
                       className="absolute inset-0 opacity-0 cursor-pointer"
                     />
                   </div>
 
+                  {drawingError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>{drawingError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full py-3 rounded-full bg-[#006e21] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#005a1b] transition-all cursor-pointer flex items-center justify-center gap-2 shadow-bubble-sm"
+                    disabled={drawingSubmitting}
+                    className="w-full py-3 rounded-full bg-[#006e21] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#005a1b] transition-all cursor-pointer flex items-center justify-center gap-2 shadow-bubble-sm disabled:opacity-60"
                   >
                     <UserCheck className="w-4 h-4" />
-                    <span>Submit for Structural Engineering Review</span>
+                    <span>{drawingSubmitting ? 'Uploading & Submitting…' : 'Submit for Structural Engineering Review'}</span>
                   </button>
                 </form>
               )}
@@ -699,53 +847,51 @@ export const ContactPage: React.FC = () => {
                 <div className="relative">
                   <input
                     type="text"
+                    required
                     value={batchCode}
                     onChange={(e) => setBatchCode(e.target.value)}
-                    placeholder="Enter Batch / License Code (e.g. HK-2024-VN, HOKI-DE-882)..."
+                    placeholder="Enter Batch / Certificate Code (from packaging label)..."
                     className="w-full pl-10 pr-4 py-3 rounded-2xl text-xs font-mono text-[#00356a] bg-[#f4f6f8] border border-[#dce0e6] shadow-bubble-inset focus:outline-none"
                   />
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#00356a]/40" />
                 </div>
 
-                <div className="flex gap-2">
-                  {['HK-2024-VN', 'HOKI-DE-882', 'HOKI-US-411'].map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setBatchCode(code)}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-[#f4f6f8] border border-[#dce0e6] text-[#00356a] cursor-pointer hover:bg-white"
-                    >
-                      {code}
-                    </button>
-                  ))}
+                <div>
+                  <input
+                    type="email"
+                    required
+                    value={batchEmail}
+                    onChange={(e) => setBatchEmail(e.target.value)}
+                    placeholder="Your corporate email to receive official MTC"
+                    className="w-full px-4 py-2.5 rounded-2xl text-xs text-[#00356a] bg-[#f4f6f8] border border-[#dce0e6] shadow-bubble-inset focus:outline-none"
+                  />
                 </div>
+
+                {batchError && (
+                  <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>{batchError}</span>
+                  </div>
+                )}
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-full bg-[#00356a] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#002244] transition-all cursor-pointer"
+                  disabled={batchSubmitting}
+                  className="w-full py-2.5 rounded-full bg-[#00356a] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#002244] transition-all cursor-pointer disabled:opacity-60"
                 >
-                  Verify Authenticity Record
+                  {batchSubmitting ? 'Sending Verification Request…' : 'Request Official MTC Verification'}
                 </button>
               </form>
 
-              {verificationResult.status === 'verified' && (
+              {verificationResult.status === 'submitted' && (
                 <div className="mt-4 p-4 rounded-2xl bg-[#006e21]/10 border border-[#006e21]/30 text-xs">
                   <div className="flex items-center gap-2 font-bold text-[#006e21]">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>AUTHENTIC CERTIFICATE VERIFIED</span>
+                    <span>VERIFICATION REQUEST RECEIVED</span>
                   </div>
-                  <div className="mt-2 space-y-1 text-[#00356a]/80">
-                    <p><strong>Code:</strong> {verificationResult.code}</p>
-                    <p><strong>Manufacturing Plant:</strong> {verificationResult.plant}</p>
-                    <p><strong>Standard:</strong> {verificationResult.standard}</p>
-                    <p><strong>Status:</strong> {verificationResult.date}</p>
-                  </div>
-                </div>
-              )}
-
-              {verificationResult.status === 'not_found' && (
-                <div className="mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                  Batch code not found in global mill database. Please contact QA at <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold underline text-[#00356a] hover:text-[#006e21]">{CONTACT_EMAIL}</a> for manual verification.
+                  <p className="mt-2 text-[#00356a]/80 leading-relaxed">
+                    Our QA Desk will cross-check batch code <strong className="font-mono">{verificationResult.code}</strong> against factory mill test records and send the official certificate to <strong>{batchEmail}</strong>. For urgent requests, contact <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold underline text-[#00356a] hover:text-[#006e21]">{CONTACT_EMAIL}</a>.
+                  </p>
                 </div>
               )}
             </div>
@@ -765,9 +911,9 @@ export const ContactPage: React.FC = () => {
               {partnerAppSubmitted ? (
                 <div className="p-6 rounded-2xl bg-[#006e21]/10 border border-[#006e21]/30 text-center">
                   <Handshake className="w-10 h-10 text-[#006e21] mx-auto mb-2" />
-                  <p className="text-xs font-bold text-[#00356a]">Partner Application Registered in Admin Panel</p>
+                  <p className="text-xs font-bold text-[#00356a]">Partner Application Received</p>
                   <p className="text-[11px] text-[#00356a]/75 mt-1 leading-relaxed">
-                    Application for <span className="font-semibold text-[#00356a]">{partnerCompany}</span> ({partnerCountry}) has been recorded in the <span className="font-bold text-[#006e21]">Recent Structural Consultation Inquiries</span> queue. Our management desk will review distribution capabilities and follow up directly.
+                    Application for <span className="font-semibold text-[#00356a]">{partnerCompany}</span> ({partnerCountry}) has been received by our team. Our management desk will review distribution capabilities and follow up directly.
                   </p>
                   <button
                     onClick={() => {
@@ -831,11 +977,18 @@ export const ContactPage: React.FC = () => {
                     placeholder="Brief description of ready-mix volume or regional distribution footprint..."
                     className="w-full px-3 py-2 rounded-xl text-xs bg-[#f4f6f8] border border-[#dce0e6] text-[#00356a]"
                   />
+                  {partnerError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>{partnerError}</span>
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-full bg-[#006e21] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#005a1b] transition-all cursor-pointer"
+                    disabled={partnerSubmitting}
+                    className="w-full py-2.5 rounded-full bg-[#006e21] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#005a1b] transition-all cursor-pointer disabled:opacity-60"
                   >
-                    Submit Dealer Application
+                    {partnerSubmitting ? 'Submitting…' : 'Submit Dealer Application'}
                   </button>
                 </form>
               )}

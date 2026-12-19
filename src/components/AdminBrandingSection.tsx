@@ -135,11 +135,15 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
     setIsUploading(target);
     try {
       const media = await uploadImageFile(file, 'general');
-      applyImageToTarget(target, media.url);
-      onShowToast(`Image uploaded & applied to ${target.replace(/_/g, ' ')}!`);
+      const ok = await applyImageToTarget(target, media.url);
+      onShowToast(
+        ok
+          ? `Image uploaded & applied to ${target.replace(/_/g, ' ')}!`
+          : 'Image uploaded, but failed to save branding update to Supabase.'
+      );
     } catch (err) {
       console.error(err);
-      onShowToast('Failed to upload image file');
+      onShowToast(err instanceof Error ? err.message : 'Failed to upload image file');
     } finally {
       setIsUploading(null);
       setActiveUploadTarget(null);
@@ -148,29 +152,30 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
   };
 
   // Apply image URL to the respective target in state
-  const applyImageToTarget = (target: string, url: string) => {
+  const applyImageToTarget = async (target: string, url: string): Promise<boolean> => {
+    let ok = false;
     if (target === 'hero') {
-      updateBranding({ heroImageUrl: url });
-      setHeroInputUrl(url);
+      ok = await updateBranding({ heroImageUrl: url });
+      if (ok) setHeroInputUrl(url);
     } else if (target === 'aboutHero') {
-      updateBranding({ aboutHeroImageUrl: url });
-      setAboutHeroInputUrl(url);
+      ok = await updateBranding({ aboutHeroImageUrl: url });
+      if (ok) setAboutHeroInputUrl(url);
     } else if (target === 'aboutFactory') {
-      updateBranding({ aboutFactoryImageUrl: url });
-      setAboutFactoryInputUrl(url);
+      ok = await updateBranding({ aboutFactoryImageUrl: url });
+      if (ok) setAboutFactoryInputUrl(url);
     } else if (target === 'header') {
-      updateBranding({ headerLogoUrl: url });
-      setHeaderInputUrl(url);
+      ok = await updateBranding({ headerLogoUrl: url });
+      if (ok) setHeaderInputUrl(url);
     } else if (target === 'footer') {
-      updateBranding({ footerLogoUrl: url });
-      setFooterInputUrl(url);
+      ok = await updateBranding({ footerLogoUrl: url });
+      if (ok) setFooterInputUrl(url);
     } else if (target === 'favicon') {
-      updateBranding({ faviconUrl: url });
-      setFaviconInputUrl(url);
+      ok = await updateBranding({ faviconUrl: url });
+      if (ok) setFaviconInputUrl(url);
     } else if (target.startsWith('leadership_')) {
       const name = target.replace('leadership_', '');
       const existing = branding.aboutLeadershipAvatars || {};
-      updateBranding({
+      ok = await updateBranding({
         aboutLeadershipAvatars: {
           ...existing,
           [name]: url
@@ -179,17 +184,18 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
     } else if (target.startsWith('advisory_')) {
       const name = target.replace('advisory_', '');
       const existing = branding.aboutAdvisoryAvatars || {};
-      updateBranding({
+      ok = await updateBranding({
         aboutAdvisoryAvatars: {
           ...existing,
           [name]: url
         }
       });
     }
+    return ok;
   };
 
   // Apply manual URL input
-  const handleApplyUrl = (target: string) => {
+  const handleApplyUrl = async (target: string) => {
     let url = '';
     if (target === 'hero') url = heroInputUrl.trim();
     else if (target === 'aboutHero') url = aboutHeroInputUrl.trim();
@@ -202,59 +208,63 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
       onShowToast('Please enter an image URL');
       return;
     }
-    applyImageToTarget(target, url);
-    onShowToast(`Applied image to ${target}!`);
+    const ok = await applyImageToTarget(target, url);
+    onShowToast(ok ? `Applied image to ${target}!` : `Failed to save ${target} image on Supabase.`);
   };
 
   // Select from media library
-  const handleSelectMediaItem = (item: MediaItem) => {
+  const handleSelectMediaItem = async (item: MediaItem) => {
     if (!mediaPickerTarget) return;
-    applyImageToTarget(mediaPickerTarget, item.url);
-    onShowToast(`Selected "${item.name}" for ${mediaPickerTarget.replace(/_/g, ' ')}`);
-    setMediaPickerTarget(null);
+    const ok = await applyImageToTarget(mediaPickerTarget, item.url);
+    onShowToast(
+      ok
+        ? `Selected "${item.name}" for ${mediaPickerTarget.replace(/_/g, ' ')}`
+        : 'Failed to save selected image on Supabase.'
+    );
+    if (ok) setMediaPickerTarget(null);
   };
 
   // Reset a specific picture to factory default
-  const handleResetTarget = (target: string) => {
+  const handleResetTarget = async (target: string) => {
     if (target === 'hero') {
       const defaultUrl = '/images/hoki-industrial-floor-hero.svg';
-      updateBranding({ heroImageUrl: defaultUrl, heroOverlayOpacity: 15 });
-      setHeroInputUrl(defaultUrl);
-      onShowToast('Hero picture reset to default!');
+      const ok = await updateBranding({ heroImageUrl: defaultUrl, heroOverlayOpacity: 15 });
+      if (ok) setHeroInputUrl(defaultUrl);
+      onShowToast(ok ? 'Hero picture reset to default!' : 'Failed to reset hero picture on Supabase.');
     } else if (target === 'aboutHero') {
       const defaultUrl = '/images/hoki-greener-tomorrow-hero.svg';
-      updateBranding({ aboutHeroImageUrl: defaultUrl });
-      setAboutHeroInputUrl(defaultUrl);
-      onShowToast('About Us brand banner reset to default!');
+      const ok = await updateBranding({ aboutHeroImageUrl: defaultUrl });
+      if (ok) setAboutHeroInputUrl(defaultUrl);
+      onShowToast(ok ? 'About Us brand banner reset to default!' : 'Failed to reset banner on Supabase.');
     } else if (target === 'aboutFactory') {
       const defaultUrl = '/images/factory-alpha-hub.svg';
-      updateBranding({ aboutFactoryImageUrl: defaultUrl });
-      setAboutFactoryInputUrl(defaultUrl);
-      onShowToast('Alpha Hub factory picture reset to default!');
+      const ok = await updateBranding({ aboutFactoryImageUrl: defaultUrl });
+      if (ok) setAboutFactoryInputUrl(defaultUrl);
+      onShowToast(ok ? 'Alpha Hub factory picture reset to default!' : 'Failed to reset factory picture on Supabase.');
     } else if (target === 'header') {
-      updateBranding({ headerLogoUrl: '', headerLogoHeight: 44 });
-      setHeaderInputUrl('');
-      onShowToast('Header logo reset to default SVG lockup');
+      const ok = await updateBranding({ headerLogoUrl: '', headerLogoHeight: 44 });
+      if (ok) setHeaderInputUrl('');
+      onShowToast(ok ? 'Header logo reset to default SVG lockup' : 'Failed to reset header logo on Supabase.');
     } else if (target === 'footer') {
-      updateBranding({ footerLogoUrl: '', footerLogoHeight: 56 });
-      setFooterInputUrl('');
-      onShowToast('Footer logo reset to default SVG lockup');
+      const ok = await updateBranding({ footerLogoUrl: '', footerLogoHeight: 56 });
+      if (ok) setFooterInputUrl('');
+      onShowToast(ok ? 'Footer logo reset to default SVG lockup' : 'Failed to reset footer logo on Supabase.');
     } else if (target === 'favicon') {
-      updateBranding({ faviconUrl: '/favicon.svg' });
-      setFaviconInputUrl('/favicon.svg');
-      onShowToast('Browser tab favicon reset to default');
+      const ok = await updateBranding({ faviconUrl: '/favicon.svg' });
+      if (ok) setFaviconInputUrl('/favicon.svg');
+      onShowToast(ok ? 'Browser tab favicon reset to default' : 'Failed to reset favicon on Supabase.');
     } else if (target.startsWith('leadership_')) {
       const name = target.replace('leadership_', '');
       const existing = { ...(branding.aboutLeadershipAvatars || {}) };
       delete existing[name];
-      updateBranding({ aboutLeadershipAvatars: existing });
-      onShowToast(`Reset avatar for ${name} to default!`);
+      const ok = await updateBranding({ aboutLeadershipAvatars: existing });
+      onShowToast(ok ? `Reset avatar for ${name} to default!` : 'Failed to reset avatar on Supabase.');
     } else if (target.startsWith('advisory_')) {
       const name = target.replace('advisory_', '');
       const existing = { ...(branding.aboutAdvisoryAvatars || {}) };
       delete existing[name];
-      updateBranding({ aboutAdvisoryAvatars: existing });
-      onShowToast(`Reset avatar for ${name} to default!`);
+      const ok = await updateBranding({ aboutAdvisoryAvatars: existing });
+      onShowToast(ok ? `Reset avatar for ${name} to default!` : 'Failed to reset avatar on Supabase.');
     }
   };
 
@@ -269,7 +279,7 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        accept="image/png,image/jpeg,image/webp,image/gif"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -290,8 +300,12 @@ export const AdminBrandingSection: React.FC<AdminBrandingSectionProps> = ({
         </div>
 
         <button
-          onClick={() => {
-            resetBranding();
+          onClick={async () => {
+            const ok = await resetBranding();
+            if (!ok) {
+              onShowToast('Failed to reset site branding on Supabase.');
+              return;
+            }
             setHeaderInputUrl('');
             setFooterInputUrl('');
             setFaviconInputUrl('/favicon.svg');

@@ -45,6 +45,8 @@ export function validateProduct(p: any) {
     if ((key === 'standards' || p[key] !== undefined) && (!Array.isArray(p[key]) || p[key].some((s: unknown) => typeof s !== 'string'))) throw new Error(`Product: invalid ${key}.`);
   }
   if (p.image && !/^(https?:\/\/|\/(?!\/)|data:image\/(png|jpeg|webp|gif);base64,)/i.test(p.image)) throw new Error('Use an HTTPS image, a site image path, or an uploaded image.');
+  if (p.tdsUrl !== undefined && typeof p.tdsUrl !== 'string') throw new Error('Product: invalid tdsUrl.');
+  if (p.tdsUrl && !/^(https?:\/\/|\/(?!\/))/i.test(p.tdsUrl.trim())) throw new Error('TDS PDF URL must use https://, http://, or a site path.');
 }
 export function createBackup(content: Record<string, any>, type = 'all') {
   const fields = type === 'projects' ? ['projects'] : type === 'knowledge' ? ['articles'] : Object.keys(contentKeys);

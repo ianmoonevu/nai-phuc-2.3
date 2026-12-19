@@ -37,9 +37,13 @@ import {
   Video,
   PhoneCall,
   Check,
-  Copy
+  Copy,
+  Download,
+  Paperclip
 } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { createSignedDrawingUrl } from '../lib/supabaseSync';
+import { escapeCsvCell } from '../lib/urlSafety';
 
 interface AdminDashboardProps {
   onNavigateTab: (tab: 'knowledge' | 'projects' | 'media' | 'system' | 'branding' | 'epc' | 'about' | 'video' | 'hotline') => void;
@@ -174,30 +178,7 @@ ALTER TABLE media_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE epc_partners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE about_info ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'site_branding' AND policyname = 'Public Access site_branding') THEN
-    CREATE POLICY "Public Access site_branding" ON site_branding FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'projects' AND policyname = 'Public Access projects') THEN
-    CREATE POLICY "Public Access projects" ON projects FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'articles' AND policyname = 'Public Access articles') THEN
-    CREATE POLICY "Public Access articles" ON articles FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'consultations' AND policyname = 'Public Access consultations') THEN
-    CREATE POLICY "Public Access consultations" ON consultations FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'media_items' AND policyname = 'Public Access media_items') THEN
-    CREATE POLICY "Public Access media_items" ON media_items FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'epc_partners' AND policyname = 'Public Access epc_partners') THEN
-    CREATE POLICY "Public Access epc_partners" ON epc_partners FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'about_info' AND policyname = 'Public Access about_info') THEN
-    CREATE POLICY "Public Access about_info" ON about_info FOR ALL USING (true) WITH CHECK (true);
-  END IF;
-END $$;
+-- Access policies are installed by supabase/admin-access.sql after creating the Supabase Auth admin user.
 
 ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles, consultations, media_items, epc_partners, about_info;`;
 
@@ -1084,6 +1065,40 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
             <div className="px-3.5 py-1.5 rounded-full bg-[#f4f6f8] text-[#00356a] text-xs font-bold border border-[#e2e6eb] shadow-bubble-inset shrink-0">
               <span>{filteredConsultations.length} {filteredConsultations.length === 1 ? 'Inquiry' : 'Inquiries'} Listed</span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const headers = ['ID', 'Submitted At', 'Status', 'Name', 'Firm', 'Email', 'Phone', 'Project Type', 'Slab Area', 'Target Date', 'Attachment', 'Notes'];
+                const rows = filteredConsultations.map((req) => [
+                  req.id,
+                  req.submittedAt || '',
+                  req.status,
+                  req.name,
+                  req.firm,
+                  req.email,
+                  req.phone || '',
+                  req.projectType,
+                  req.slabArea || '',
+                  req.targetDate || '',
+                  req.attachmentName || '',
+                  req.notes || ''
+                ].map(escapeCsvCell).join(','));
+                const csv = '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `hoki-inquiries-${new Date().toISOString().slice(0, 10)}.csv`;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#006e21] hover:bg-[#005a1b] text-white text-xs font-bold shadow-bubble-sm flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
+              title="Export filtered inquiries to CSV (Excel compatible)"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
+            </button>
           </div>
         </div>
 
@@ -1139,6 +1154,12 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                           Area: {req.slabArea}
                         </div>
                       )}
+                      {req.attachmentName && (
+                        <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00356a] bg-[#00356a]/10 px-2 py-0.5 rounded-full mt-1">
+                          <Paperclip className="w-3 h-3" />
+                          <span className="truncate max-w-[160px]">{req.attachmentName}</span>
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 text-[#00356a]/70 text-[11px]">
@@ -1160,7 +1181,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                         {getStatusBadge(req.status)}
                         <select
                           value={req.status}
-                          onChange={(e) => updateConsultationStatus(req.id, e.target.value as ConsultationRequest['status'])}
+                          onChange={async (e) => {
+                            const nextStatus = e.target.value as ConsultationRequest['status'];
+                            const ok = await updateConsultationStatus(req.id, nextStatus);
+                            if (!ok) {
+                              window.alert('Could not update inquiry status on Supabase. Please verify your admin session and try again.');
+                            }
+                          }}
                           className="text-[11px] py-1 px-2 rounded-lg bg-[#f4f6f8] border border-[#dce0e6] text-[#00356a] font-medium focus:outline-none focus:ring-1 focus:ring-[#00356a] cursor-pointer"
                         >
                           <option value="new">Mark New</option>
@@ -1188,9 +1215,12 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                           <Send className="w-3.5 h-3.5" />
                         </a>
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             if (window.confirm(`Delete consultation record for ${req.name} (${req.firm})?`)) {
-                              deleteConsultationRequest(req.id);
+                              const ok = await deleteConsultationRequest(req.id);
+                              if (!ok) {
+                                window.alert('Could not delete record on Supabase. Please verify your admin session and try again.');
+                              }
                             }
                           }}
                           className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -1264,6 +1294,32 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                 <span className="text-[#00356a]/60">Received:</span>
                 <span>{selectedConsultation.submittedAt ? new Date(selectedConsultation.submittedAt).toLocaleString() : 'Recent'}</span>
               </div>
+              {selectedConsultation.attachmentPath && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e2e6eb]/60">
+                  <span className="text-[#00356a]/60 flex items-center gap-1.5 min-w-0">
+                    <Paperclip className="w-3.5 h-3.5 shrink-0 text-[#006e21]" />
+                    <span className="truncate font-semibold text-[#00356a]">
+                      {selectedConsultation.attachmentName || 'Client Attachment'}
+                      {selectedConsultation.attachmentSize ? ` (${selectedConsultation.attachmentSize})` : ''}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const signed = await createSignedDrawingUrl(selectedConsultation.attachmentPath!);
+                      if (!signed) {
+                        window.alert('Could not generate download link. Please check your admin session and client-drawings bucket policy.');
+                        return;
+                      }
+                      window.open(signed, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#00356a] hover:bg-[#002244] text-white text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Download Drawing</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {selectedConsultation.notes && (
@@ -1282,9 +1338,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                 <span className="text-xs font-semibold text-[#00356a]/70">Status:</span>
                 <select
                   value={selectedConsultation.status}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const newStatus = e.target.value as ConsultationRequest['status'];
-                    updateConsultationStatus(selectedConsultation.id, newStatus);
+                    const ok = await updateConsultationStatus(selectedConsultation.id, newStatus);
+                    if (!ok) {
+                      window.alert('Could not update inquiry status on Supabase. Please verify your admin session.');
+                      return;
+                    }
                     setSelectedConsultation({ ...selectedConsultation, status: newStatus });
                   }}
                   className="text-xs py-1 px-3 rounded-lg bg-[#f4f6f8] border border-[#dce0e6] font-bold text-[#00356a] cursor-pointer"
