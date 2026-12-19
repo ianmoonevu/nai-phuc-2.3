@@ -215,10 +215,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     const exists = articles.some((a) => a.id === updated.id);
     const ok = exists ? await updateArticle(updated.id, updated) : await addArticle(updated);
     if (!ok) {
-      showToast('Failed to save article to Supabase. Please check your admin session.');
+      showToast('Failed to save article to the server. Please check your admin session.');
       return;
     }
-    showToast(exists ? `Article "${updated.title}" saved to Supabase` : `New article "${updated.title}" created`);
+    showToast(exists ? `Article "${updated.title}" saved to the server` : `New article "${updated.title}" created`);
     setIsEditingArticle(false);
     setCurrentArticle(null);
   };
@@ -226,7 +226,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleDeleteArticle = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete article "${title}"?`)) {
       const ok = await deleteArticle(id);
-      showToast(ok ? 'Article deleted' : 'Failed to delete article on Supabase.');
+      showToast(ok ? 'Article deleted' : 'Failed to delete article on the server.');
     }
   };
 
@@ -300,7 +300,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     const exists = projects.some((p) => p.id === projectToSave.id);
     const ok = exists ? await updateProject(projectToSave.id, projectToSave) : await addProject(projectToSave);
     if (!ok) {
-      showToast('Failed to save project to Supabase. Please check your admin session.');
+      showToast('Failed to save project to the server. Please check your admin session.');
       return;
     }
     showToast(
@@ -315,7 +315,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleDeleteProject = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete project "${title}"?`)) {
       const ok = await deleteProject(id);
-      showToast(ok ? 'Project deleted' : 'Failed to delete project on Supabase.');
+      showToast(ok ? 'Project deleted' : 'Failed to delete project on the server.');
     }
   };
 
@@ -408,14 +408,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       case 'quick-project-cover':
         if (target.projectId) {
           void updateProject(target.projectId, { image: item.url }).then((ok) => {
-            if (!ok) showToast('Failed to save project cover image on Supabase.');
+            if (!ok) showToast('Failed to save project cover image on the server.');
           });
         }
         break;
       case 'quick-article-cover':
         if (target.articleId) {
           void updateArticle(target.articleId, { image: item.url }).then((ok) => {
-            if (!ok) showToast('Failed to save article cover image on Supabase.');
+            if (!ok) showToast('Failed to save article cover image on the server.');
           });
         }
         break;
@@ -485,7 +485,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const item = await uploadImageFile(file, 'general');
       const ok = await replaceMediaItem(replaceMediaTargetId, item.url, item.name);
       if (!ok) {
-        showToast('Image uploaded, but failed to update media record on Supabase.');
+        showToast('Image uploaded, but failed to update media record on the server.');
         return;
       }
       setJustUploadedMediaId(replaceMediaTargetId);
@@ -1128,7 +1128,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         const nextHighlight = !proj.isHighlight;
                         const ok = await updateProject(proj.id, { isHighlight: nextHighlight });
                         if (!ok) {
-                          showToast('Failed to update highlight status on Supabase.');
+                          showToast('Failed to update highlight status on the server.');
                           return;
                         }
                         showToast(
@@ -1388,7 +1388,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         onClick={async () => {
                           if (window.confirm(`Delete image "${item.name}" from media library?`)) {
                             const ok = await deleteMediaItem(item.id);
-                            showToast(ok ? 'Image deleted from library' : 'Failed to delete image on Supabase.');
+                            showToast(ok ? 'Image deleted from library' : 'Failed to delete image on the server.');
                           }
                         }}
                         className="p-1.5 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all cursor-pointer border border-rose-200"
@@ -2724,7 +2724,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       onClick={async () => {
                         const ok = await updateProject(p.id, { image: selectedMediaForAssign.url });
                         if (!ok) {
-                          showToast('Failed to save project cover image on Supabase.');
+                          showToast('Failed to save project cover image on the server.');
                           return;
                         }
                         setSelectedMediaForAssign(null);
@@ -2750,7 +2750,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       onClick={async () => {
                         const ok = await updateArticle(a.id, { image: selectedMediaForAssign.url });
                         if (!ok) {
-                          showToast('Failed to save article cover image on Supabase.');
+                          showToast('Failed to save article cover image on the server.');
                           return;
                         }
                         setSelectedMediaForAssign(null);
@@ -2785,7 +2785,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           onClose={() => setQuickPhotoProject(null)}
           onSave={async (updated) => {
             const ok = await updateProject(updated.id, updated);
-            showToast(ok ? `Photo gallery updated for "${updated.title}"` : 'Failed to save gallery updates on Supabase.');
+            showToast(ok ? `Photo gallery updated for "${updated.title}"` : 'Failed to save gallery updates on the server.');
           }}
         />
       )}
@@ -2797,7 +2797,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           onClose={() => setQuickPhotoArticle(null)}
           onSave={async (updated) => {
             const ok = await updateArticle(updated.id, updated);
-            showToast(ok ? `Visual figures updated for "${updated.title}"` : 'Failed to save visual figures on Supabase.');
+            showToast(ok ? `Visual figures updated for "${updated.title}"` : 'Failed to save visual figures on the server.');
           }}
         />
       )}

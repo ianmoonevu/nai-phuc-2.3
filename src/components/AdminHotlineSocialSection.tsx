@@ -94,13 +94,13 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
     });
 
     if (!ok) {
-      onShowToast('Failed to save Hotline & Social settings to Supabase. Check your admin login.');
+      onShowToast('Failed to save Hotline & Social settings to the server. Check your admin login.');
       return;
     }
 
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
-    onShowToast('Hotline, email & social channels saved to Supabase!');
+    onShowToast('Hotline, email & social channels saved to the server!');
   };
 
   const handleResetDefaults = async () => {
@@ -120,7 +120,7 @@ export const AdminHotlineSocialSection: React.FC<AdminHotlineSocialSectionProps>
     });
 
     if (!ok) {
-      onShowToast('Failed to reset settings on Supabase. Check your admin login.');
+      onShowToast('Failed to reset settings on the server. Check your admin login.');
       return;
     }
 

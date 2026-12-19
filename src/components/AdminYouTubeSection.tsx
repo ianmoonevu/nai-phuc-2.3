@@ -128,7 +128,7 @@ export const AdminYouTubeSection: React.FC<AdminYouTubeSectionProps> = ({
     });
 
     if (!ok) {
-      onShowToast('Failed to save YouTube video settings to Supabase. Check your admin login.');
+      onShowToast('Failed to save YouTube video settings to the server. Check your admin login.');
       return;
     }
 

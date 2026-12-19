@@ -165,7 +165,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onOpenConsultati
 
             {/* Video Player Overlay / Drawer */}
             {isVideoPlaying && (
-              <div className="mt-6 sm:mt-7 w-full rounded-2xl overflow-hidden shadow-bubble border border-[#e2e6eb] relative bg-black aspect-16/9 animate-in fade-in zoom-in-95 duration-200">
+              <div className="mt-6 sm:mt-7 w-full min-w-0 max-w-full rounded-2xl overflow-hidden shadow-bubble border border-[#e2e6eb] relative bg-black aspect-video animate-in fade-in zoom-in-95 duration-200">
                 <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-auto">
                   <a
                     href={sanitizeHref(channelUrl, 'https://www.youtube.com/@hokimetal')}

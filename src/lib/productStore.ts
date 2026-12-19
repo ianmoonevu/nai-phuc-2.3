@@ -1,27 +1,34 @@
-import { getSupabase } from './supabase';
+import { apiRequest } from './serverApi';
 import { validateBackup } from './contentBackup';
 import { FiberProduct } from '../types';
 
-// Separate document: never replaces the live branding/default document.
-export const PRODUCT_DOCUMENT_ID = 'product-catalogue';
+export const PRODUCT_DOCUMENT_ID = 'products';
+
 export async function loadProducts(): Promise<FiberProduct[] | null> {
-  const db = getSupabase();
-  if (!db) throw new Error('Supabase is not configured.');
-  const { data, error } = await db.from('site_branding').select('data').eq('id', PRODUCT_DOCUMENT_ID).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-  return validateBackup(data.data).products;
+  const res = await apiRequest<{ ok: boolean; data: { products?: FiberProduct[] } | FiberProduct[] | null }>(
+    '/api/content/products'
+  );
+  if (!res.data) return null;
+  const payload = Array.isArray(res.data) ? { products: res.data } : res.data;
+  return validateBackup(payload).products;
 }
+
 export async function persistProducts(products: FiberProduct[]) {
   validateBackup({ products });
-  const db = getSupabase();
-  if (!db) throw new Error('Supabase is not configured.');
-  const { error } = await db.from('site_branding').upsert({ id: PRODUCT_DOCUMENT_ID, data: { products }, updated_at: new Date().toISOString() });
-  if (error) throw new Error(`Products were not saved: ${error.message}`);
+  await apiRequest('/api/content/products', {
+    method: 'PUT',
+    body: JSON.stringify({ data: { products } })
+  });
   const verified = await loadProducts();
   if (JSON.stringify(verified) !== JSON.stringify(products)) {
-    // JSONB may reorder object keys; compare normalized values.
-    const normalize = (value: any): any => Array.isArray(value) ? value.map(normalize) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, normalize(value[k])])) : value;
-    if (JSON.stringify(normalize(verified)) !== JSON.stringify(normalize(products))) throw new Error('Could not verify the saved product catalogue. Reload before saving again.');
+    const normalize = (value: any): any =>
+      Array.isArray(value)
+        ? value.map(normalize)
+        : value && typeof value === 'object'
+          ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, normalize(value[k])]))
+          : value;
+    if (JSON.stringify(normalize(verified)) !== JSON.stringify(normalize(products))) {
+      throw new Error('Could not verify the saved product catalogue. Reload before saving again.');
+    }
   }
 }

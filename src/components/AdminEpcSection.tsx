@@ -68,7 +68,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
         subtitle: sectionSubtitle.trim()
       });
       if (!ok) {
-        onShowToast('Failed to save EPC header to Supabase. Check your admin login.');
+        onShowToast('Failed to save EPC header to the server. Check your admin login.');
         return;
       }
       onShowToast('Main page EPC header & subtitle saved successfully');
@@ -100,7 +100,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
     });
 
     if (!created) {
-      onShowToast('Failed to add EPC partner to Supabase. Check your admin login.');
+      onShowToast('Failed to add EPC partner to the server. Check your admin login.');
       return;
     }
 
@@ -116,7 +116,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
   const handleDeletePartner = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to remove "${name}" from the EPC partners section?`)) {
       const ok = await deleteEpcPartner(id);
-      onShowToast(ok ? `Partner "${name}" removed` : 'Failed to remove partner on Supabase.');
+      onShowToast(ok ? `Partner "${name}" removed` : 'Failed to remove partner on the server.');
     }
   };
 
@@ -128,7 +128,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
     items[index - 1] = items[index];
     items[index] = temp;
     const ok = await reorderEpcPartners(items);
-    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on Supabase.');
+    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on the server.');
   };
 
   // Move partner down
@@ -139,7 +139,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
     items[index + 1] = items[index];
     items[index] = temp;
     const ok = await reorderEpcPartners(items);
-    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on Supabase.');
+    onShowToast(ok ? 'Partners reordered' : 'Failed to save partner order on the server.');
   };
 
   // Trigger file input for a specific partner
@@ -161,7 +161,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
       } else {
         const ok = await updateEpcPartner(logoUploadTargetId, { logoUrl: item.url });
         if (!ok) {
-          onShowToast('Logo uploaded, but failed to save partner record on Supabase.');
+          onShowToast('Logo uploaded, but failed to save partner record on the server.');
           return;
         }
       }
@@ -184,7 +184,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
     } else {
       const ok = await updateEpcPartner(pickerTargetPartnerId, { logoUrl: url });
       if (!ok) {
-        onShowToast('Failed to save partner logo on Supabase.');
+        onShowToast('Failed to save partner logo on the server.');
         return;
       }
     }
@@ -197,7 +197,7 @@ export const AdminEpcSection: React.FC<AdminEpcSectionProps> = ({ onShowToast })
     if (window.confirm('Reset EPC partners and title back to original defaults?')) {
       const ok = await resetEpcPartners();
       if (!ok) {
-        onShowToast('Failed to reset EPC partners on Supabase.');
+        onShowToast('Failed to reset EPC partners on the server.');
         return;
       }
       setSectionTitle('Trusted by Leading EPC Contractors & Tier-1 Developers');

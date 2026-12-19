@@ -55,7 +55,7 @@ export function AdminProductsSection() {
           : [...products, cleaned]
       );
       setDraft(null);
-      setMessage('Đã lưu và kiểm tra trên Supabase. Trang chủ và Products dùng cùng dữ liệu này.');
+      setMessage('Đã lưu và kiểm tra trên server. Trang chủ và Products dùng cùng dữ liệu này.');
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -68,13 +68,13 @@ export function AdminProductsSection() {
       setMessage('Phải giữ lại ít nhất 1 sản phẩm trên website.');
       return;
     }
-    if (!window.confirm(`Xóa sản phẩm "${product.name}"? Thay đổi sẽ được lưu ngay lên Supabase.`)) return;
+    if (!window.confirm(`Xóa sản phẩm "${product.name}"? Thay đổi sẽ được lưu ngay lên server.`)) return;
     setBusy(true);
     setMessage('');
     try {
       await saveProducts(products.filter(p => p.id !== product.id));
       if (draft?.id === product.id) setDraft(null);
-      setMessage(`Đã xóa sản phẩm "${product.name}" và cập nhật lên Supabase.`);
+      setMessage(`Đã xóa sản phẩm "${product.name}" và cập nhật lên server.`);
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -89,7 +89,7 @@ export function AdminProductsSection() {
     setMessage('');
     try {
       const result = await uploadFileToSupabaseStorage(file, 'media', 'products');
-      if (!result?.publicUrl) throw new Error('Không tải được file PDF lên Supabase Storage.');
+      if (!result?.publicUrl) throw new Error('Không tải được file PDF lên Server Storage.');
       setDraft({ ...draft, tdsUrl: result.publicUrl });
       setMessage(`Đã tải lên PDF "${file.name}". Nhấn "Lưu sản phẩm" để áp dụng.`);
     } catch (err) {

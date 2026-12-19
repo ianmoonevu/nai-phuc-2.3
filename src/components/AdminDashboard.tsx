@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { fetchServerHealth, ServerHealth } from '../lib/serverApi';
 import { useData } from '../context/DataContext';
 import { ProjectCaseStudy, JournalArticle, ConsultationRequest } from '../types';
 import {
@@ -41,7 +42,6 @@ import {
   Download,
   Paperclip
 } from 'lucide-react';
-import { isSupabaseConfigured } from '../lib/supabase';
 import { createSignedDrawingUrl } from '../lib/supabaseSync';
 import { escapeCsvCell } from '../lib/urlSafety';
 
@@ -73,119 +73,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedConsultation, setSelectedConsultation] = useState<ConsultationRequest | null>(null);
   // Search query for inquiries
   const [inquirySearch, setInquirySearch] = useState('');
-  const [copiedSql, setCopiedSql] = useState(false);
+  const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null);
 
-  const handleCopySql = () => {
-    const sqlScript = `-- HOKI Supabase Database Schema
-CREATE TABLE IF NOT EXISTS site_branding (
-  id TEXT PRIMARY KEY DEFAULT 'default',
-  data JSONB NOT NULL,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS projects (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  client TEXT NOT NULL,
-  location TEXT NOT NULL,
-  area TEXT NOT NULL,
-  thickness TEXT,
-  dosage TEXT NOT NULL,
-  fiber_type TEXT NOT NULL,
-  sector TEXT NOT NULL,
-  year TEXT NOT NULL,
-  highlight TEXT,
-  challenge TEXT,
-  solution TEXT,
-  results JSONB,
-  engineering_specs JSONB,
-  image TEXT NOT NULL,
-  gallery JSONB,
-  slug TEXT NOT NULL,
-  is_flagship BOOLEAN DEFAULT false,
-  contractor TEXT,
-  concrete_grade TEXT,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS articles (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  category TEXT NOT NULL,
-  read_time TEXT NOT NULL,
-  publish_date TEXT NOT NULL,
-  author JSONB NOT NULL,
-  abstract TEXT NOT NULL,
-  key_findings JSONB,
-  methodology TEXT,
-  full_content TEXT,
-  image TEXT NOT NULL,
-  gallery JSONB,
-  standards JSONB,
-  is_flagship BOOLEAN DEFAULT false,
-  slug TEXT NOT NULL,
-  views INTEGER DEFAULT 0,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS consultations (
-  id TEXT PRIMARY KEY,
-  full_name TEXT NOT NULL,
-  company TEXT NOT NULL,
-  email TEXT NOT NULL,
-  phone TEXT NOT NULL,
-  project_type TEXT NOT NULL,
-  estimated_area TEXT NOT NULL,
-  target_pour_date TEXT,
-  notes TEXT,
-  status TEXT DEFAULT 'new' NOT NULL,
-  submitted_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS media_items (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  url TEXT NOT NULL,
-  size TEXT NOT NULL,
-  dimensions TEXT NOT NULL,
-  uploaded_at TEXT NOT NULL,
-  category TEXT NOT NULL,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS epc_partners (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  role TEXT NOT NULL,
-  subtitle TEXT NOT NULL,
-  logo_url TEXT,
-  website TEXT,
-  sort_order INTEGER DEFAULT 0,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS about_info (
-  id TEXT PRIMARY KEY DEFAULT 'default',
-  data JSONB NOT NULL,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-ALTER TABLE site_branding ENABLE ROW LEVEL SECURITY;
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE articles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE consultations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE media_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE epc_partners ENABLE ROW LEVEL SECURITY;
-ALTER TABLE about_info ENABLE ROW LEVEL SECURITY;
-
--- Access policies are installed by supabase/admin-access.sql after creating the Supabase Auth admin user.
-
-ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles, consultations, media_items, epc_partners, about_info;`;
-
-    navigator.clipboard.writeText(sqlScript);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 3000);
-  };
+  useEffect(() => {
+    let disposed = false;
+    void fetchServerHealth().then((h) => {
+      if (!disposed) setServerHealth(h);
+    });
+    return () => { disposed = true; };
+  }, []);
 
   // 1. KPI SUMMARY CALCULATIONS
   const totalProjectsCount = projects.length;
@@ -364,51 +260,43 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Centralized Cloud Database Status Banner */}
+      {/* Self-Hosted Server Backend Status Banner */}
       <div className="p-5 rounded-3xl bg-white border border-[#e5e9ee] shadow-bubble flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-bubble-inset ${
-            isSupabaseConfigured ? 'bg-[#006e21]/10 text-[#006e21]' : 'bg-[#00356a]/10 text-[#00356a]'
+            serverHealth?.ok ? 'bg-[#006e21]/10 text-[#006e21]' : 'bg-[#00356a]/10 text-[#00356a]'
           }`}>
             <Database className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-extrabold text-[#00356a]">
-                Centralized Cloud Database
+                Self-Hosted Server Database
               </span>
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                isSupabaseConfigured 
+                serverHealth?.ok
                   ? 'bg-[#006e21]/15 text-[#006e21] border border-[#006e21]/30'
-                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border border-amber-200'
               }`}>
-                <span className={`w-2 h-2 rounded-full animate-pulse ${
-                  isSupabaseConfigured ? 'bg-[#006e21]' : 'bg-emerald-600'
-                }`} />
-                {isSupabaseConfigured ? 'Supabase Real-Time Connected' : 'Supabase Client Ready (Dual-Layer Sync)'}
+                <span className={`w-2 h-2 rounded-full ${serverHealth?.ok ? 'bg-[#006e21] animate-pulse' : 'bg-amber-500'}`} />
+                {serverHealth?.ok
+                  ? `Connected (${serverHealth.driver === 'mysql' ? 'MySQL' : 'File DB'})`
+                  : 'Connecting…'}
               </span>
             </div>
             <p className="text-xs text-[#00356a]/70 mt-0.5">
-              Cross-browser real-time synchronization active. Admin changes automatically update all users across Firefox, Coc Coc, Chrome, and private tabs.
+              All edits, uploads, and customer inquiries are persisted directly on the server — visible across every browser and device.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={handleCopySql}
-            className="px-4 py-2.5 rounded-xl bg-[#f4f6f8] hover:bg-[#e9edf1] text-[#00356a] border border-[#dce0e6] text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-bubble-sm"
-          >
-            {copiedSql ? <Check className="w-4 h-4 text-[#006e21]" /> : <Copy className="w-4 h-4" />}
-            <span>{copiedSql ? 'SQL Script Copied!' : 'Copy Supabase SQL'}</span>
-          </button>
-
-          <button
             onClick={() => onNavigateTab('system')}
             className="px-4 py-2.5 rounded-xl bg-[#00356a] hover:bg-[#002a54] text-white text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-bubble-sm"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Database Config</span>
+            <span>Server &amp; Password</span>
           </button>
         </div>
       </div>
@@ -1185,7 +1073,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                             const nextStatus = e.target.value as ConsultationRequest['status'];
                             const ok = await updateConsultationStatus(req.id, nextStatus);
                             if (!ok) {
-                              window.alert('Could not update inquiry status on Supabase. Please verify your admin session and try again.');
+                              window.alert('Could not update inquiry status on the server. Please verify your admin session and try again.');
                             }
                           }}
                           className="text-[11px] py-1 px-2 rounded-lg bg-[#f4f6f8] border border-[#dce0e6] text-[#00356a] font-medium focus:outline-none focus:ring-1 focus:ring-[#00356a] cursor-pointer"
@@ -1219,7 +1107,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                             if (window.confirm(`Delete consultation record for ${req.name} (${req.firm})?`)) {
                               const ok = await deleteConsultationRequest(req.id);
                               if (!ok) {
-                                window.alert('Could not delete record on Supabase. Please verify your admin session and try again.');
+                                window.alert('Could not delete record on the server. Please verify your admin session and try again.');
                               }
                             }
                           }}
@@ -1342,7 +1230,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE site_branding, projects, articles,
                     const newStatus = e.target.value as ConsultationRequest['status'];
                     const ok = await updateConsultationStatus(selectedConsultation.id, newStatus);
                     if (!ok) {
-                      window.alert('Could not update inquiry status on Supabase. Please verify your admin session.');
+                      window.alert('Could not update inquiry status on the server. Please verify your admin session.');
                       return;
                     }
                     setSelectedConsultation({ ...selectedConsultation, status: newStatus });

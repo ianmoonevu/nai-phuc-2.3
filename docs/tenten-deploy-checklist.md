@@ -1,39 +1,58 @@
-# Tenten GMO Vibe Code Deployment Checklist
+# Tenten GMO Node.js Deployment Checklist (Self-Hosted — No Supabase Needed)
 
-Follow these steps before switching production traffic live:
+Web hiện đã tích hợp sẵn **Backend Node.js/Express (`server.js`)** với cơ chế lưu trữ kép:
+- **Có cấu hình MySQL** (`DB_NAME`, `DB_USER` trong `.env`): tự động lưu vào **MySQL**.
+- **Không cấu hình MySQL**: tự động lưu bền vững vào file atomic **`data/cms-store.json`** (không mất khi restart server).
 
-## 1. Repository & Credentials Security
-- [ ] Switch GitHub repo to **Private** (recommended).
-- [ ] Do **NOT** reuse the old hardcoded password from Git history.
-- [ ] Confirm `GTM-5TCPTXZ2` in `index.html` is your active Google Tag Manager container (or replace it before building).
+## 1. Bảo mật trước khi chạy thật
+- [ ] Chuyển repo GitHub sang **Private**.
+- [ ] Tạo mật khẩu Admin mới thật mạnh (≥ 14 ký tự, **không** dùng lại mật khẩu cũ).
+- [ ] Xác nhận mã `GTM-5TCPTXZ2` trong `index.html` là đúng container của bên anh.
 
-## 2. Supabase One-Time Hardening (`gfawpkgundnsrqnzrltl`)
-- [ ] Create your Admin user under **Authentication → Users** using `<your-id>@admin.hokimetal.vn`, a **new strong password**, and **Auto Confirm** enabled.
-- [ ] Copy that user's **UUID** into `supabase/admin-access.sql` (replacing `REPLACE_WITH_AUTH_USER_UUID`).
-- [ ] Run `supabase/admin-access.sql` in **Supabase → SQL Editor** and verify it commits cleanly.
-- [ ] Confirm in **Storage** that:
-  - `media` bucket is public and excludes `image/svg+xml`.
-  - `client-drawings` bucket is **private** (`public = false`).
+## 2. Cấu hình biến môi trường `.env` trên Tenten
+Copy `.env.example` thành `.env` trên server:
+```env
+NODE_ENV=production
+PORT=3000
+SITE_URL=https://hokimetal.vn
+VITE_SITE_URL=https://hokimetal.vn
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<mat-khau-manh-moi>
+DATA_DIR=data
+UPLOAD_DIR=uploads
+PRIVATE_UPLOAD_DIR=private-uploads
+# (Tùy chọn) Điền nếu dùng MySQL trên cPanel/Plesk:
+# DB_HOST=localhost
+# DB_PORT=3306
+# DB_NAME=...
+# DB_USER=...
+# DB_PASSWORD=...
+```
+> Sau khi đăng nhập Admin thành công lần đầu, anh có thể đổi mật khẩu trực tiếp trong mục **Admin → System / Server & Password** và gỡ `ADMIN_PASSWORD` khỏi `.env`.
 
-## 3. Tenten GMO Vibe Code Environment Variables
-Set these before running the production build:
-- `VITE_SITE_URL=https://hokimetal.vn` (or your final HTTPS domain)
-- `VITE_SUPABASE_URL=https://gfawpkgundnsrqnzrltl.supabase.co`
-- `VITE_SUPABASE_ANON_KEY=<your anon public key>`
+## 3. Cấu hình Node.js App trên Tenten (cPanel / Plesk)
+- Node.js version: **20.x** (hoặc 22.x)
+- Application mode: `production`
+- Startup file: `server.js`
+- Build command:
+  ```bash
+  npm install && npm run build
+  ```
+- Start command:
+  ```bash
+  npm start
+  ```
 
-## 4. Build & Deploy
-- [ ] Build command: `npm run build` (runs `vite build && tsx scripts/generate-sitemap.ts`).
-- [ ] Ensure the Tenten build environment can reach `VITE_SUPABASE_URL` so `dist/sitemap.xml` and `dist/robots.txt` are generated cleanly.
-- [ ] Publish **only** the contents of `dist/` (removing any stale old `assets/*.js` files from the web root).
-- [ ] Confirm `dist/.htaccess` is deployed (provides SPA fallback, security headers, `Options -Indexes`, and dotfile blocking).
+## 4. Sao lưu định kỳ
+Nhớ sao lưu 3 thành phần sau khi chuyển hosting hoặc backup:
+1. Database MySQL (hoặc `data/cms-store.json`)
+2. Thư mục `uploads/` (ảnh & PDF sản phẩm public)
+3. Thư mục `private-uploads/` (bản vẽ CAD/PDF khách gửi)
 
-## 5. Post-Deploy Smoke Test
-- [ ] Direct visit & refresh (`F5`) on `/`, `/products`, `/projects`, `/about-us`, `/contact`, `/admin` (no 404s).
-- [ ] Check HTTP response headers include `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`.
-- [ ] Check social preview image loads at `https://<your-domain>/images/og-preview.png`.
-- [ ] Log in to `/admin` with your new Supabase Auth account.
-- [ ] Make a small test edit in **Branding / Hotline / Contact Email** → refresh page → confirm it persists across browsers.
-- [ ] Upload a test PNG/JPG image in Media Library and verify it loads from Supabase Storage (not Base64).
-- [ ] Test **Consultation Modal** + attach a small PDF → verify success message appears and the lead + **Download Drawing** button show up in Admin Dashboard.
-- [ ] Test **Export CSV** in Admin Dashboard and open in Excel (verify Vietnamese/English characters display correctly).
-- [ ] Log out of `/admin` and verify anonymous visitors cannot read `consultation_requests` or download from `client-drawings`.
+## 5. Smoke Test sau khi Deploy
+- [ ] Mở `https://<domain>/api/health` → trả về `{"ok":true,"database":true,"driver":"mysql"|"file",...}`.
+- [ ] F5 trực tiếp trên `/`, `/products`, `/projects`, `/about-us`, `/contact`, `/admin` (không 404).
+- [ ] Đăng nhập `/admin`, sửa thử Hotline/Email, mở trình duyệt ẩn danh (hoặc điện thoại) xác nhận thay đổi hiển thị ngay.
+- [ ] Upload thử 1 ảnh PNG/JPG → URL ảnh bắt đầu bằng `/uploads/...` (không phải Base64).
+- [ ] Gửi thử 1 form có đính kèm PDF → vào Admin thấy yêu cầu + bấm **Download Drawing** tải được file.
+- [ ] Restart Node.js App → xác nhận mọi chỉnh sửa & yêu cầu khách hàng vẫn còn nguyên.
