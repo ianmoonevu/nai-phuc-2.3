@@ -616,16 +616,20 @@ export async function createApp(options = {}) {
   return { app, db };
 }
 
-// Start server when executed directly (node server.js)
+// Start server when executed directly (node server.js) or by Phusion Passenger
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
-if (isDirectRun) {
+const isPassenger = Boolean(process.env.IN_PASSENGER);
+if ((isDirectRun || isPassenger) && !globalThis.__hokiAppStarted) {
+  globalThis.__hokiAppStarted = true;
   const port = Number(process.env.PORT || 3000);
-  const host = process.env.HOST || '0.0.0.0';
+  const host = isPassenger ? undefined : (process.env.HOST || '0.0.0.0');
   createApp()
     .then(({ app, db }) => {
-      app.listen(port, host, () => {
-        console.log(`HOKI server listening on http://${host}:${port} (db driver: ${db.driver})`);
-      });
+      const onListen = () => {
+        console.log(`HOKI server listening on port ${port} (db driver: ${db.driver})`);
+      };
+      if (host) app.listen(port, host, onListen);
+      else app.listen(port, onListen);
     })
     .catch((err) => {
       console.error('Failed to start server:', err);
