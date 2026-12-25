@@ -557,6 +557,16 @@ export async function createApp(options = {}) {
     res.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
   });
 
+  app.get('/llms.txt', async (_req, res) => {
+    const llmsPath = path.join(distDir, 'llms.txt');
+    try {
+      const content = await fs.readFile(llmsPath, 'utf8');
+      return res.type('text/plain; charset=utf-8').send(content);
+    } catch {
+      return res.status(404).type('text/plain').send('llms.txt not found');
+    }
+  });
+
   app.get('/sitemap.xml', async (_req, res) => {
     const staticPaths = ['/', '/about-us', '/products', '/projects', '/knowledge', '/contact'];
     const urls = staticPaths.map((p) => `${siteUrl}${p}`);
@@ -573,6 +583,16 @@ export async function createApp(options = {}) {
       // keep static paths
     }
     const unique = [...new Set(urls)];
+    if (unique.length < 15) {
+      try {
+        const curatedXml = await fs.readFile(path.join(distDir, 'sitemap.xml'), 'utf8');
+        if (curatedXml.includes('<urlset')) {
+          return res.type('application/xml').send(curatedXml);
+        }
+      } catch {
+        // fall through to generated urls
+      }
+    }
     const body = unique.map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`).join('\n');
     res.type('application/xml').send(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
@@ -602,11 +622,28 @@ export async function createApp(options = {}) {
 
   app.use(express.static(distDir, { dotfiles: 'ignore' }));
 
-  app.get('*', async (_req, res) => {
+  app.get('*', async (req, res) => {
     const indexPath = path.join(distDir, 'index.html');
     try {
-      await fs.access(indexPath);
-      return res.sendFile(indexPath);
+      let html = await fs.readFile(indexPath, 'utf8');
+      const reqPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+      const prodParam = String(req.query?.product || req.query?.id || '').toLowerCase();
+      let canonicalPath = reqPath;
+      if (reqPath === '/products' && /^h[fk]-\d+$/.test(prodParam)) {
+        const normalizedProd = prodParam.replace(/^hf-/, 'hk-');
+        canonicalPath = `/products?product=${encodeURIComponent(normalizedProd)}`;
+      }
+      const canonicalUrl = `${siteUrl}${canonicalPath}`;
+      html = html
+        .replace(
+          /<link rel="canonical" href="[^"]*"\s*\/?>/i,
+          `<link rel="canonical" href="${escapeXml(canonicalUrl)}" />`
+        )
+        .replace(
+          /<meta property="og:url" content="[^"]*"\s*\/?>/i,
+          `<meta property="og:url" content="${escapeXml(canonicalUrl)}" />`
+        );
+      return res.type('html').send(html);
     } catch {
       return res.status(503).send('Frontend build not found. Run "npm run build" first.');
     }

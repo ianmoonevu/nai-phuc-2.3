@@ -4,14 +4,19 @@ Options -Indexes
   RewriteEngine On
   RewriteBase /
 
+  # Force non-www canonical host (requires valid SSL cert covering www.hokimetal.vn on Tenten)
+  RewriteCond %{HTTP_HOST} ^www\.hokimetal\.vn$ [NC]
+  RewriteRule ^(.*)$ https://hokimetal.vn/$1 [R=301,L]
+
   # Block hidden dotfiles except .well-known
   RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
 
-  # Do NOT rewrite backend API or uploaded media routes to index.html (let Phusion Passenger handle them)
+  # Do NOT rewrite backend API, uploaded media, or SEO/GEO plain-text routes to index.html
   RewriteCond %{REQUEST_URI} !^/api(/|$)
   RewriteCond %{REQUEST_URI} !^/uploads(/|$)
   RewriteCond %{REQUEST_URI} !^/sitemap\.xml$
   RewriteCond %{REQUEST_URI} !^/robots\.txt$
+  RewriteCond %{REQUEST_URI} !^/llms\.txt$
 
   # SPA fallback routing
   RewriteRule ^index\.html$ - [L]

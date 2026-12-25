@@ -7,7 +7,12 @@ import { validateBackup } from '../src/lib/contentBackup';
 import { normalizeSiteUrl, sitemapUrls, sitemapXml } from '../src/lib/sitemap';
 
 const env = { ...loadEnv('production', process.cwd(), ''), ...process.env };
-const origin = normalizeSiteUrl(env.SITE_URL || env.VITE_SITE_URL || 'https://hokimetal.vn');
+let origin = 'https://hokimetal.vn';
+try {
+  origin = normalizeSiteUrl(env.SITE_URL || env.VITE_SITE_URL || 'https://hokimetal.vn');
+} catch {
+  console.warn('Sitemap: non-HTTPS SITE_URL/VITE_SITE_URL in local env; defaulting to https://hokimetal.vn');
+}
 const dataDir = path.resolve(env.DATA_DIR || 'data');
 
 let projects = PROJECT_CASES;
@@ -33,9 +38,14 @@ try {
 }
 
 const urls = sitemapUrls(origin, projects, products);
-await writeFile('dist/sitemap.xml', sitemapXml(urls), 'utf8');
+// Preserve the curated 40-URL public/sitemap.xml when no local cms-store.json exists.
+if (urls.length >= 20) {
+  await writeFile('dist/sitemap.xml', sitemapXml(urls), 'utf8');
+  console.log(`Sitemap: ${urls.length} public URLs for ${origin} (generated).`);
+} else {
+  console.log(`Sitemap: kept curated dist/sitemap.xml from public/ (seed only had ${urls.length} URLs).`);
+}
 await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`, 'utf8');
 // Match initial HTML metadata to the configured production domain.
 const index = await readFile('dist/index.html', 'utf8');
 await writeFile('dist/index.html', index.replaceAll('https://hokimetal.vn', origin), 'utf8');
-console.log(`Sitemap: ${urls.length} public URLs for ${origin}.`);

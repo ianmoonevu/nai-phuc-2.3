@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- Core Pages -->
+  <url><loc>https://hokimetal.vn/</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://hokimetal.vn/products</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://hokimetal.vn/projects</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://hokimetal.vn/knowledge</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://hokimetal.vn/about-us</loc><lastmod>2026-12-22</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/contact</loc><lastmod>2026-12-22</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+
+  <!-- Product Series (HK Naming) -->
+  <url><loc>https://hokimetal.vn/products?product=hk-8060</loc><lastmod>2026-12-22</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://hokimetal.vn/products?product=hk-6535</loc><lastmod>2026-12-22</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://hokimetal.vn/products?product=hk-10020</loc><lastmod>2026-12-22</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- 7 Original Regional Projects -->
+  <url><loc>https://hokimetal.vn/projects/geely-automobile-plant</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/sailun-tay-ninh-plant</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/jinyu-vietnam-tires</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/nikko-material-logistics</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/hamaco-concrete-terminal</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/polytech-vietnam-precast</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/global-hantex-plant</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+
+  <!-- 24 Reference Projects (2026 Catalogue) -->
+  <url><loc>https://hokimetal.vn/projects/bmw-sino-german-industrial-park</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/luckin-coffee-smart-industrial-park</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/weflo-smart-valve</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/tbea-heavy-duty-plant</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/zhibo-new-energy</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/chery-automobile-super-plant-no2</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/ruize-science-and-technology-industrial-park</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/xiaomi-intelligent-manufacturing-base-phase-ii</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/jac-automobile-industrial-park</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/dayao-soda</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/century-space-building</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/hydrogen-energy-industrial-park</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/oceanalpha-usv-super-factory</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/hans-laser</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/tencent-penguin-island-global-launch-center</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/laoshiren-fresh-supply-chain</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/domestic-transfer-warehouse-south-airport-zone</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/underground-parking-lot-xijing-hospital</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/sams-club-changping</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/lobby-zoomlion-headquarters-base</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/laolinju-cold-chain-cloud-warehouse</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/jiamin-logistics-park</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+  <url><loc>https://hokimetal.vn/projects/huawei-longgang-art-center</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority></url>
+  <url><loc>https://hokimetal.vn/projects/kaster-aluminum-auto-parts</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority></url>
+</urlset>
