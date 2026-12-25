@@ -11,15 +11,15 @@ Options -Indexes
   # Block hidden dotfiles except .well-known
   RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
 
+  # SPA fallback routing
+  RewriteRule ^index\.html$ - [L]
+
   # Do NOT rewrite backend API, uploaded media, or SEO/GEO plain-text routes to index.html
   RewriteCond %{REQUEST_URI} !^/api(/|$)
   RewriteCond %{REQUEST_URI} !^/uploads(/|$)
   RewriteCond %{REQUEST_URI} !^/sitemap\.xml$
   RewriteCond %{REQUEST_URI} !^/robots\.txt$
   RewriteCond %{REQUEST_URI} !^/llms\.txt$
-
-  # SPA fallback routing
-  RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.html [L]
