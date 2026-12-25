@@ -66,7 +66,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onOpenConsultati
   // Quick RFQ Scope in Final CTA
   const [rfqArea, setRfqArea] = useState<number>(15000);
   const [rfqType, setRfqType] = useState('Industrial Flooring');
-  const [sampleSeries, setSampleSeries] = useState('HF-8060');
+  const [sampleSeries, setSampleSeries] = useState('HK-8060');
   const [sampleSuccess, setSampleSuccess] = useState(false);
 
   // Filter projects chosen as Highlight in the Admin Panel to feature in the Track Record carousel

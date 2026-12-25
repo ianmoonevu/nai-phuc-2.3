@@ -254,7 +254,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         { label: 'Carbon Abatement', value: '620 tCO₂e' }
       ],
       specifications: {
-        fiberSeries: 'HF-8060 Series (L=60mm, D=0.75mm)',
+        fiberSeries: 'HK-8060 Series (L=60mm, D=0.75mm)',
         dosage: '28 kg/m³',
         concreteGrade: 'C35/45 (fck = 35 MPa)',
         jointSpacing: '40m x 40m Jointless Armored Bays'

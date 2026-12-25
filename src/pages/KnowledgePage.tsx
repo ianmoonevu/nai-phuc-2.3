@@ -545,7 +545,7 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({
                   TDS Library
                 </span>
                 <p className="text-xs text-[#00356a]/70 mt-2">
-                  Comprehensive Technical Data Sheets covering HF-8060, HF-6535, and HF-10020 product series.
+                  Comprehensive Technical Data Sheets covering HK-8060, HK-6535, and HK-10020 product series.
                 </p>
               </div>
               <button

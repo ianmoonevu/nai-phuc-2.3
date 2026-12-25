@@ -34,7 +34,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 }) => {
   const { products: FIBER_PRODUCTS } = useContent();
   // Active Series Tab
-  const [activeTab, setActiveTab] = useState<string>(() => new URLSearchParams(window.location.search).get('product') || 'hf-8060');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const p = new URLSearchParams(window.location.search);
+    const raw = (p.get('product') || p.get('id') || 'hk-8060').toLowerCase();
+    return raw.replace(/^hf-/, 'hk-');
+  });
 
   // Interactive Product Selector State
   const [selectedApplication, setSelectedApplication] = useState('heavy-duty');
@@ -47,10 +51,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // Dynamic selector recommendation
   const recommendedSeries =
     dynamicWheelLoad >= 100 || selectedApplication === 'ports-tunnels'
-      ? 'HF-8060 Series'
+      ? 'HK-8060 Series'
       : selectedApplication === 'precast'
-      ? 'HF-10020 Series'
-      : 'HF-6535 Series';
+      ? 'HK-10020 Series'
+      : 'HK-6535 Series';
 
   const recommendedDosage = Math.min(
     42,
@@ -324,9 +328,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <thead>
                 <tr className="border-b border-[#e2e6eb] bg-[#f4f6f8]">
                   <th className="py-3 px-4 font-bold text-[#00356a]">Parameter</th>
-                  <th className="py-3 px-4 font-bold text-[#00356a]">HF-8060 Series</th>
-                  <th className="py-3 px-4 font-bold text-[#00356a]">HF-6535 Series</th>
-                  <th className="py-3 px-4 font-bold text-[#00356a]">HF-10020 Series</th>
+                  <th className="py-3 px-4 font-bold text-[#00356a]">HK-8060 Series</th>
+                  <th className="py-3 px-4 font-bold text-[#00356a]">HK-6535 Series</th>
+                  <th className="py-3 px-4 font-bold text-[#00356a]">HK-10020 Series</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f0f3f5]">

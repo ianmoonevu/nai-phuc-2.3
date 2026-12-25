@@ -40,7 +40,7 @@ export const ContactPage: React.FC = () => {
   const [rfqArea, setRfqArea] = useState<number>(15000);
   const [rfqType, setRfqType] = useState('Industrial Flooring');
   const [rfqGrade, setRfqGrade] = useState('C30/37');
-  const [rfqSeries, setRfqSeries] = useState('HF-8060');
+  const [rfqSeries, setRfqSeries] = useState('HK-8060');
   const [rfqName, setRfqName] = useState('');
   const [rfqEmail, setRfqEmail] = useState('');
   const [rfqSubmitted, setRfqSubmitted] = useState(false);
@@ -48,7 +48,7 @@ export const ContactPage: React.FC = () => {
   const [rfqError, setRfqError] = useState<string | null>(null);
 
   // Sample Kit Request State
-  const [sampleSeries, setSampleSeries] = useState('HF-8060 Series (L=60mm)');
+  const [sampleSeries, setSampleSeries] = useState('HK-8060 Series (L=60mm)');
   const [sampleRecipient, setSampleRecipient] = useState('');
   const [sampleAddress, setSampleAddress] = useState('');
   const [sampleEmail, setSampleEmail] = useState('');
@@ -438,9 +438,9 @@ export const ContactPage: React.FC = () => {
                         onChange={(e) => setRfqSeries(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-full text-xs font-medium text-[#00356a] bg-[#f4f6f8] border border-[#dce0e6] shadow-bubble-inset focus:outline-none"
                       >
-                        <option value="HF-8060">HF-8060 (Heavy Duty L=60mm)</option>
-                        <option value="HF-6535">HF-6535 (Crack Control L=35mm)</option>
-                        <option value="HF-10020">HF-10020 (Ultra-High Tensile L=20mm)</option>
+                        <option value="HK-8060">HK-8060 (Heavy Duty L=60mm)</option>
+                        <option value="HK-6535">HK-6535 (Crack Control L=35mm)</option>
+                        <option value="HK-10020">HK-10020 (Ultra-High Tensile L=20mm)</option>
                       </select>
                     </div>
                   </div>
@@ -589,9 +589,9 @@ export const ContactPage: React.FC = () => {
                       onChange={(e) => setSampleSeries(e.target.value)}
                       className="w-full px-3.5 py-2 rounded-xl text-xs bg-[#f4f6f8] border border-[#dce0e6] text-[#00356a] font-medium"
                     >
-                      <option value="HF-8060 Series (L=60mm)">HF-8060 Series (L=60mm Heavy Duty)</option>
-                      <option value="HF-6535 Series (L=35mm)">HF-6535 Series (L=35mm Crack Control)</option>
-                      <option value="HF-10020 Series (L=20mm)">HF-10020 Series (L=20mm UHPC)</option>
+                      <option value="HK-8060 Series (L=60mm)">HK-8060 Series (L=60mm Heavy Duty)</option>
+                      <option value="HK-6535 Series (L=35mm)">HK-6535 Series (L=35mm Crack Control)</option>
+                      <option value="HK-10020 Series (L=20mm)">HK-10020 Series (L=20mm UHPC)</option>
                     </select>
                   </div>
 

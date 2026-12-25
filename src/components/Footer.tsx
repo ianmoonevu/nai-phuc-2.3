@@ -317,7 +317,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
             <ul className="space-y-2.5 text-xs text-[#00356a]/80">
               <li>
                 <a
-                  href="/products?id=hf-8060"
+                  href="/products?product=hk-8060"
                   onClick={(e) => {
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                       e.preventDefault();
@@ -326,12 +326,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                   }}
                   className="hover:text-[#006e21] transition-colors cursor-pointer text-left block"
                 >
-                  HF-8060 Heavy Duty Slabs
+                  HK-8060 Heavy Duty Slabs
                 </a>
               </li>
               <li>
                 <a
-                  href="/products?id=hf-6535"
+                  href="/products?product=hk-6535"
                   onClick={(e) => {
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                       e.preventDefault();
@@ -340,12 +340,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                   }}
                   className="hover:text-[#006e21] transition-colors cursor-pointer text-left block"
                 >
-                  HF-6535 Crack Control
+                  HK-6535 Crack Control
                 </a>
               </li>
               <li>
                 <a
-                  href="/products?id=hf-10020"
+                  href="/products?product=hk-10020"
                   onClick={(e) => {
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                       e.preventDefault();
@@ -354,7 +354,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenConsultation, 
                   }}
                   className="hover:text-[#006e21] transition-colors cursor-pointer text-left block"
                 >
-                  HF-10020 Ultra-High Tensile
+                  HK-10020 Ultra-High Tensile
                 </a>
               </li>
               <li>

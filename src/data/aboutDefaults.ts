@@ -122,8 +122,8 @@ export const ABOUT_FIELDS = [
   {
     "key": "section3Text5",
     "group": "Foundation",
-    "label": "HF-8060, HF-6535, and HF-10020 series engineered for cold-draw…",
-    "default": "HF-8060, HF-6535, and HF-10020 series engineered for cold-drawn tensile strengths up to 2,200 MPa with proprietary ITZ micro-roughness.",
+    "label": "HK-8060, HK-6535, and HK-10020 series engineered for cold-draw…",
+    "default": "HK-8060, HK-6535, and HK-10020 series engineered for cold-drawn tensile strengths up to 2,200 MPa with proprietary ITZ micro-roughness.",
     "nested": true
   },
   {

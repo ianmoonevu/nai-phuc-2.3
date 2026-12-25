@@ -33,8 +33,8 @@ const ROUTE_META_MAP: Record<PageRoute, RouteMetaConfig> = {
   },
   products: {
     title: 'Structural Steel Fiber Products & TR34 Dosage Engine | HOKI Structural Fiber',
-    description: 'Explore HOKI HE-Series cold-drawn hooked-end steel fibers (HF-8060, HF-6535, HF-10020). Interactive TR34 slab thickness and dynamic wheel load dosage estimator for industrial slabs and tunnel precast.',
-    keywords: 'HF-8060 steel fiber, HF-6535 fiber, HF-10020 ultra-high tensile, TR34 dosage calculator, fiber aspect ratio, fiber count per kg, hooked-end steel fiber specifications, steel fiber technical data sheet',
+    description: 'Explore HOKI HK-Series cold-drawn hooked-end steel fibers (HK-8060, HK-6535, HK-10020). Interactive TR34 slab thickness and dynamic wheel load dosage estimator for industrial slabs and tunnel precast.',
+    keywords: 'HK-8060 steel fiber, HK-6535 fiber, HK-10020 ultra-high tensile, TR34 dosage calculator, fiber aspect ratio, fiber count per kg, hooked-end steel fiber specifications, steel fiber technical data sheet',
     canonicalPath: '/products',
     ogType: 'product.group',
     breadcrumbName: 'Products & Engineering Specs',
